@@ -14,7 +14,7 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
      */
     _ready = false;
     /**
-     * Application token
+     * Application token 
      * @private
      * @var {string}
      */ 
