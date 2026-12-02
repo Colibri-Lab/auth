@@ -1,0 +1,72 @@
+$auth-sign-in-surface: #ffffff;
+$auth-sign-in-line: #e1e4ea;
+$auth-sign-in-ink: #1d2330;
+$auth-sign-in-muted: #6b7385;
+
+.app-modules-auth-components-signinpanel {
+	width: min(100%, 520px);
+	flex-direction: column;
+
+	[data-object-name="form-host"] {
+		width: 100%;
+
+		.app-ui-component.app-auth-form-component {
+			width: 100%;
+			padding: 30px;
+			box-sizing: border-box;
+			border: 1px solid $auth-sign-in-line;
+			border-radius: 8px;
+			background: $auth-sign-in-surface;
+			align-items: stretch;
+
+			[data-object-name="form-container"] {
+				width: 100%;
+			}
+
+			.app-auth-form-component-title {
+				margin-bottom: 26px;
+				color: $auth-sign-in-ink;
+				font-size: 24px;
+				line-height: 1.25;
+			}
+
+			.app-component-field {
+				margin-bottom: 16px;
+
+				> [data-object-name$="-title"] {
+					padding-bottom: 7px;
+					color: $auth-sign-in-muted;
+				}
+			}
+
+			[data-object-name="links-container"],
+			[data-object-name="button-container"],
+			[data-object-name="button-container2"] {
+				width: 100%;
+				justify-content: center;
+			}
+
+			[data-object-name="button-container"] {
+				.app-component-button {
+					width: 100%;
+					min-height: 42px;
+				}
+			}
+
+			[data-object-name="button-container2"] {
+				flex-wrap: wrap;
+				color: $auth-sign-in-muted;
+			}
+		}
+	}
+}
+
+@media (max-width: 520px) {
+	.app-modules-auth-components-signinpanel {
+		[data-object-name="form-host"] {
+			.app-ui-component.app-auth-form-component {
+				padding: 22px;
+			}
+		}
+	}
+}

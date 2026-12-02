@@ -24,11 +24,15 @@ use App\Modules\Auth\Controllers\MemberController;
 use App\Modules\Auth\Controllers\AppController;
 use App\Modules\Auth\Controllers\AutologinController;
 use App\Modules\Auth\Controllers\InvitesController;
+use App\Modules\Auth\Controllers\ProfileController;
 use App\Modules\Auth\Models\Sessions;
 use App\Modules\Auth\Models\Session;
 use Colibri\Common\RandomizationHelper;
 use Colibri\Common\StringHelper;
 use Composer\Autoload\AutoloadGenerator;
+use Colibri\Exceptions\ApplicationErrorException;
+use Colibri\Utils\Config\Config;
+use FileServerApiClient\Client as FileServerClient;
 
 /**
  * Authorization module
@@ -53,6 +57,26 @@ class Module extends BaseModule
     private ?Application $_app = null;
 
     /**
+     * Cached FileServer API client for shared public files.
+     * @var FileServerClient|null
+     * @private
+     * @ignore
+     */
+    private ?FileServerClient $_fileServerClient = null;
+
+    /**
+     * Domain key of the standalone profile site.
+     * @const string
+     */
+    public const ProfileDomainKey = 'auth-profile';
+
+    /**
+     * Cookie storing the language selected on the standalone profile site.
+     * @const string
+     */
+    public const ProfileLangCookie = 'auth-profile-lang';
+
+    /**
      * List of controllers that require authorization
      * @var array
      * @public
@@ -61,7 +85,8 @@ class Module extends BaseModule
         SessionController::class,
         MemberController::class,
         AppController::class,
-        InvitesController::class
+        InvitesController::class,
+        ProfileController::class
     ];
 
     /**
@@ -76,6 +101,12 @@ class Module extends BaseModule
             if(App::$moduleManager->{'lang'}) {
                 App::$moduleManager->{'lang'}->SetUseCookie(false);    
                 // App::$moduleManager->{'lang'}->SetCookieDomain($this->Config('lang-cookie-domain', App::$request->host)->GetValue());
+            }
+        } elseif (App::$domainKey === self::ProfileDomainKey) {
+            if (App::$moduleManager->{'lang'}) {
+                App::$moduleManager->{'lang'}->InitCurrent(App::$request->cookie->{self::ProfileLangCookie});
+                App::$moduleManager->{'lang'}->SetUseCookie(false);
+                App::$moduleManager->{'lang'}->SetCookieDomain($this->Config('lang-cookie-domain', App::$request->host)->GetValue());
             }
         }
 
@@ -183,10 +214,47 @@ class Module extends BaseModule
     public function LoadApplication(): bool
     {
         $this->_app = Applications::LoadFromRequest();
+        if (!$this->_app && App::$domainKey === self::ProfileDomainKey) {
+            // The standalone profile site runs under its own configured application instead of request headers.
+            $key = $this->GetProfileApplicationKey();
+            $this->_app = $key ? Applications::LoadByKey($key) : null;
+        }
         if (!$this->_app) {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Returns the key of the application used by the standalone profile site.
+     * @return string Application key or an empty string when not configured.
+     * @public
+     */
+    public function GetProfileApplicationKey(): string
+    {
+        return trim((string)$this->Config('profile.application', '')->GetValue());
+    }
+
+    /**
+     * Returns the FileServer API client for shared public files such as avatars.
+     * @return FileServerClient Public FileServer API client.
+     * @throws ApplicationErrorException When FileServer settings are unavailable.
+     * @public
+     */
+    public function GetFileServerClient(): FileServerClient
+    {
+        if (!$this->_fileServerClient) {
+            $hostConfig = App::$config->Query('hosts.services.fs', '');
+            $tokenConfig = $this->Config('fileserver-token.public', '');
+            $host = $hostConfig instanceof Config ? $hostConfig->GetValue() : null;
+            $token = $tokenConfig instanceof Config ? $tokenConfig->GetValue() : null;
+            if (!is_string($host) || trim($host) === '' || !is_string($token) || trim($token) === '') {
+                throw new ApplicationErrorException('File storage for public data is not configured', 503);
+            }
+            $this->_fileServerClient = new FileServerClient($host, $token);
+        }
+
+        return $this->_fileServerClient;
     }
 
     /**
@@ -251,6 +319,16 @@ class Module extends BaseModule
             $app = Applications::LoadEmpty();
             $app->key = $name;
             $app->token = md5($name);
+            $app->params = json_decode('{"roles": [{"desc": "Administrator","name": "admin"},{"desc": "User","name": "user"}],"design": {"images": [{"key": "","image": ""}]},"domains": [{"pattern": "*"}],"proxies": {"email": "","phone": ""},"livetime": "3600","autologin": true,"allowed_ip": "127.0.0.1","allowrenew": true,"multilogin": true,"askforemail": true,"askforphone": true,"defaultrole": "user","enable_invitations": true,"enable_contactsearch": true,"enable_device_authentification": true,"enable_two_factor_authentication": true,"enable_two_factor_authentification_applications": true}');
+            $app->Save(true);
+        }
+
+        $profileKey = $this->GetProfileApplicationKey();
+        if ($profileKey && !Applications::LoadByKey($profileKey)) {
+            $logger->info('Profile application');
+            $app = Applications::LoadEmpty();
+            $app->key = $profileKey;
+            $app->token = md5($profileKey);
             $app->params = json_decode('{"roles": [{"desc": "Administrator","name": "admin"},{"desc": "User","name": "user"}],"design": {"images": [{"key": "","image": ""}]},"domains": [{"pattern": "*"}],"proxies": {"email": "","phone": ""},"livetime": "3600","autologin": true,"allowed_ip": "127.0.0.1","allowrenew": true,"multilogin": true,"askforemail": true,"askforphone": true,"defaultrole": "user","enable_invitations": true,"enable_contactsearch": true,"enable_device_authentification": true,"enable_two_factor_authentication": true,"enable_two_factor_authentification_applications": true}');
             $app->Save(true);
         }

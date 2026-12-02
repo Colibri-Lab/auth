@@ -1,0 +1,29 @@
+.app-modules-auth-windows-profiledialog {
+	.app-component-window-container {
+		border-radius: 8px;
+		max-width: calc(100vw - 40px);
+	}
+
+	.app-component-window-title {
+		height: 52px;
+		line-height: 1.3;
+		padding: 0 20px;
+		font-size: 18px;
+		border-radius: 8px 8px 0 0;
+	}
+
+	button.s-close {
+		top: 14px;
+		right: 14px;
+	}
+
+	.app-component-window-content {
+		max-width: calc(100vw - 40px);
+		box-sizing: border-box;
+	}
+
+	[data-object-name="content"] {
+		padding: 16px 20px 20px;
+		box-sizing: border-box;
+	}
+}

@@ -20,6 +20,22 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
      */ 
     _app_token = null;
 
+    /**
+     * Standalone profile page.
+     * @private
+     * @ignore
+     * @var {App.Modules.Auth.Pages.ProfilePage|null}
+     */
+    _profilePage = null;
+
+    /**
+     * Pending avatar image loads keyed by avatar URL.
+     * @private
+     * @ignore
+     * @var {Map<string, Promise<string|null>>}
+     */
+    _avatarLoads = new Map();
+
     /** @constructor */
     constructor() { 
         super('Auth');
@@ -42,6 +58,7 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
         
         this._store = App.Store.AddChild('app.auth', {}, this); 
         this._store.AddPathLoader('auth.settings', () => this.Settings());
+        this._store.AddPathLoader('auth.profile', () => this.ProfileSettings());
 
 
         this._app_token = appToken;
@@ -64,7 +81,9 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
             }
         });
         this.AddHandler('CallError', (event, args) => {
-            if(args.status === 403) {
+            // On the standalone profile site a 403 is an expected failed sign-in attempt,
+            // and reloading would wipe the form together with its error message.
+            if(args.status === 403 && !this._profilePage) {
                 location.reload();
             }
         });
@@ -72,12 +91,140 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
     }
 
     /**
-     * Renders the module
+     * Renders the standalone profile site when Sites selects the Auth module for the current domain
      * @public
+     * @async
+     * @param {Object|null} domainSettings - Sites domain settings
+     * @returns {Promise<void>}
      */
-    Render() {
-        console.log('Rendering Module Auth');    
-        
+    async Render(domainSettings = null) {
+        console.log('Rendering Module Auth');
+        const componentName = domainSettings?.additional?.settings?.component;
+        if (!componentName || this._profilePage) {
+            return;
+        }
+
+        const settings = await this._store.AsyncQuery('auth.profile');
+        this._app_token = settings?.token || null;
+        this._currentLang = settings?.lang?.name || null;
+        const cookieName = settings?.['lang-cookie-name'];
+        if (cookieName && this._currentLang && !Colibri.Common.Cookie.Get(cookieName)) {
+            // Persist the default locale once so every request uses the same language;
+            // reload only when the cookie was accepted to avoid a reload loop on a foreign host.
+            this._setLanguageCookie(settings, this._currentLang);
+            if (Colibri.Common.Cookie.Get(cookieName)) {
+                location.reload();
+                return;
+            }
+        }
+
+        const PageComponent = App.Modules.Auth.Pages[componentName];
+        if (!PageComponent) {
+            console.error('Auth page component is unavailable: ' + componentName);
+            return;
+        }
+        this._profilePage = new PageComponent('main', document.body);
+        this._profilePage.shown = true;
+        await this._session.Start();
+    }
+
+    /**
+     * Loads the standalone profile site settings
+     * @public
+     * @async
+     * @returns {Promise<Object>} - resolves with the response whose result contains the profile settings
+     */
+    ProfileSettings() {
+        return this.Call('Profile', 'Settings', {_requestMethod: 'get'}, {'DeviceId': App.Device.id});
+    }
+
+    /**
+     * Stores the selected language for the standalone profile site and reloads the page
+     * @public
+     * @async
+     * @param {string} language - language code
+     * @returns {Promise<void>}
+     */
+    async ChangeLanguage(language) {
+        const settings = await this._store.AsyncQuery('auth.profile');
+        const cookieName = settings?.['lang-cookie-name'];
+        if (!cookieName) {
+            return;
+        }
+        this._setLanguageCookie(settings, language);
+        await Colibri.Common.Delay(100);
+        location.reload();
+    }
+
+    /**
+     * Stores the profile site language in the native host or in the configured cookie
+     * @private
+     * @ignore
+     * @param {Object} settings - profile site settings
+     * @param {string} language - language code
+     * @returns {void}
+     */
+    _setLanguageCookie(settings, language) {
+        const cookieName = settings['lang-cookie-name'];
+        if (App.Browser && App.Native) {
+            App.Browser.Set(cookieName, language);
+        } else {
+            Colibri.Common.Cookie.Set(cookieName, language, 365, '/', settings['lang-cookie-domain'] || undefined);
+        }
+    }
+
+    /**
+     * Uploads a new avatar image for the current member
+     * @public
+     * @async
+     * @param {File|Blob} file - avatar image
+     * @returns {Promise<Object>} - resolves with the updated session
+     */
+    UpdateAvatar(file) {
+        return this.Call('Profile', 'UpdateAvatar', {file: file}, {'DeviceId': App.Device.id}).then(response => {
+            const session = response?.result?.session;
+            return this._store.Set('auth.session', session).then(() => session);
+        });
+    }
+
+    /**
+     * Returns the avatar stream URL of a member
+     * @public
+     * @param {Object|null} member - member data
+     * @returns {string|null} - avatar URL, or null when the member has no avatar
+     */
+    AvatarUrl(member) {
+        const guid = member?.avatar?.guid;
+        if (!guid) {
+            return null;
+        }
+        return '/modules/auth/profile/avatar.stream?v=' + encodeURIComponent(guid);
+    }
+
+    /**
+     * Preloads the member avatar and resolves its URL only when the image is available
+     * @public
+     * @async
+     * @param {Object|null} member - member data
+     * @returns {Promise<string|null>} - loaded avatar URL or null
+     */
+    LoadAvatar(member) {
+        const url = this.AvatarUrl(member);
+        if (!url) {
+            return Promise.resolve(null);
+        }
+        if (!this._avatarLoads.has(url)) {
+            this._avatarLoads.set(url, new Promise(resolve => {
+                const image = new Image();
+                image.onload = () => resolve(url);
+                image.onerror = () => {
+                    this._avatarLoads.delete(url);
+                    resolve(null);
+                };
+                image.src = url;
+            }));
+        }
+        return this._avatarLoads.get(url);
     }
 
     /**
@@ -142,6 +289,14 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
      */
     get appToken() {
         return this._app_token;
+    }
+
+    /**
+     * Sets the application token
+     * @type {string}
+     */
+    set appToken(value) {
+        this._app_token = value;
     }
 
     /**

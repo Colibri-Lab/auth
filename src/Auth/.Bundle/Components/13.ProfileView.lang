@@ -1,0 +1,416 @@
+auth-components-profileview-caption:
+  ru: Профиль
+  en: Profile
+  it: Profilo
+  hy: Պրոֆիլ
+  es: Perfil
+  kk: Профиль
+  uz: Profil
+  cz: Profil
+  de: Profil
+  tr: Profil
+  zh: 个人资料
+  fa: نمایه
+auth-components-profileview-avatar-change:
+  ru: Сменить фото
+  en: Change photo
+  it: Cambia foto
+  hy: Փոխել լուսանկարը
+  es: Cambiar foto
+  kk: Фотоны ауыстыру
+  uz: Rasmni almashtirish
+  cz: Změnit fotku
+  de: Foto ändern
+  tr: Fotoğrafı değiştir
+  zh: 更换头像
+  fa: تغییر عکس
+auth-components-profileview-email:
+  ru: Электронная почта
+  en: Email
+  it: Email
+  hy: Էլ. փոստ
+  es: Correo electrónico
+  kk: Электрондық пошта
+  uz: Elektron pochta
+  cz: E-mail
+  de: E-Mail
+  tr: E-posta
+  zh: 电子邮箱
+  fa: ایمیل
+auth-components-profileview-phone:
+  ru: Телефон
+  en: Phone
+  it: Telefono
+  hy: Հեռախոս
+  es: Teléfono
+  kk: Телефон
+  uz: Telefon
+  cz: Telefon
+  de: Telefon
+  tr: Telefon
+  zh: 电话
+  fa: تلفن
+auth-components-profileview-birthdate:
+  ru: Дата рождения
+  en: Date of birth
+  it: Data di nascita
+  hy: Ծննդյան ամսաթիվ
+  es: Fecha de nacimiento
+  kk: Туған күні
+  uz: Tug‘ilgan sana
+  cz: Datum narození
+  de: Geburtsdatum
+  tr: Doğum tarihi
+  zh: 出生日期
+  fa: تاریخ تولد
+auth-components-profileview-gender:
+  ru: Пол
+  en: Gender
+  it: Sesso
+  hy: Սեռ
+  es: Sexo
+  kk: Жынысы
+  uz: Jinsi
+  cz: Pohlaví
+  de: Geschlecht
+  tr: Cinsiyet
+  zh: 性别
+  fa: جنسیت
+auth-components-profileview-gender-male:
+  ru: Мужской
+  en: Male
+  it: Maschile
+  hy: Արական
+  es: Masculino
+  kk: Ер
+  uz: Erkak
+  cz: Muž
+  de: Männlich
+  tr: Erkek
+  zh: 男
+  fa: مرد
+auth-components-profileview-gender-female:
+  ru: Женский
+  en: Female
+  it: Femminile
+  hy: Իգական
+  es: Femenino
+  kk: Әйел
+  uz: Ayol
+  cz: Žena
+  de: Weiblich
+  tr: Kadın
+  zh: 女
+  fa: زن
+auth-components-profileview-edit-profile:
+  ru: Редактировать профиль
+  en: Edit profile
+  it: Modifica profilo
+  hy: Խմբագրել պրոֆիլը
+  es: Editar perfil
+  kk: Профильді өңдеу
+  uz: Profilni tahrirlash
+  cz: Upravit profil
+  de: Profil bearbeiten
+  tr: Profili düzenle
+  zh: 编辑个人资料
+  fa: ویرایش نمایه
+auth-components-profileview-change-password:
+  ru: Сменить пароль
+  en: Change password
+  it: Cambia password
+  hy: Փոխել գաղտնաբառը
+  es: Cambiar contraseña
+  kk: Құпиясөзді өзгерту
+  uz: Parolni o‘zgartirish
+  cz: Změnit heslo
+  de: Passwort ändern
+  tr: Şifreyi değiştir
+  zh: 修改密码
+  fa: تغییر رمز عبور
+auth-components-profileview-password-changed:
+  ru: Пароль изменён
+  en: Password changed
+  it: Password modificata
+  hy: Գաղտնաբառը փոխված է
+  es: Contraseña cambiada
+  kk: Құпиясөз өзгертілді
+  uz: Parol o‘zgartirildi
+  cz: Heslo bylo změněno
+  de: Passwort geändert
+  tr: Şifre değiştirildi
+  zh: 密码已修改
+  fa: رمز عبور تغییر کرد
+auth-components-profileview-change-email:
+  ru: Сменить почту
+  en: Change email
+  it: Cambia email
+  hy: Փոխել էլ. փոստը
+  es: Cambiar correo
+  kk: Поштаны өзгерту
+  uz: Pochtani o‘zgartirish
+  cz: Změnit e-mail
+  de: E-Mail ändern
+  tr: E-postayı değiştir
+  zh: 更换邮箱
+  fa: تغییر ایمیل
+auth-components-profileview-change-phone:
+  ru: Сменить телефон
+  en: Change phone
+  it: Cambia telefono
+  hy: Փոխել հեռախոսը
+  es: Cambiar teléfono
+  kk: Телефонды өзгерту
+  uz: Telefonni o‘zgartirish
+  cz: Změnit telefon
+  de: Telefon ändern
+  tr: Telefonu değiştir
+  zh: 更换电话
+  fa: تغییر تلفن
+auth-components-profileview-change-email-message1:
+  ru: "Введите новый адрес электронной почты. Мы отправим на него код
+    подтверждения:"
+  en: "Enter a new email address. We will send a confirmation code to it:"
+  it: "Inserisci un nuovo indirizzo email. Ti invieremo un codice di conferma:"
+  hy: Մուտքագրեք նոր էլ. փոստի հասցե։ Մենք դրան կուղարկենք հաստատման կոդ՝
+  es: "Introduzca un nuevo correo electrónico. Le enviaremos un código de
+    confirmación:"
+  kk: "Жаңа электрондық пошта мекенжайын енгізіңіз. Біз оған растау кодын
+    жібереміз:"
+  uz: "Yangi elektron pochta manzilini kiriting. Unga tasdiqlash kodini yuboramiz:"
+  cz: "Zadejte novou e-mailovou adresu. Pošleme na ni potvrzovací kód:"
+  de: "Geben Sie eine neue E-Mail-Adresse ein. Wir senden einen Bestätigungscode
+    dorthin:"
+  tr: "Yeni bir e-posta adresi girin. Ona bir onay kodu göndereceğiz:"
+  zh: 请输入新的电子邮箱地址，我们将向其发送验证码：
+  fa: "یک ایمیل جدید وارد کنید. کد تأیید را به آن ارسال می‌کنیم:"
+auth-components-profileview-change-phone-message1:
+  ru: "Введите новый номер телефона. Мы отправим на него код подтверждения:"
+  en: "Enter a new phone number. We will send a confirmation code to it:"
+  it: "Inserisci un nuovo numero di telefono. Ti invieremo un codice di conferma:"
+  hy: Մուտքագրեք նոր հեռախոսահամար։ Մենք դրան կուղարկենք հաստատման կոդ՝
+  es: "Introduzca un nuevo número de teléfono. Le enviaremos un código de
+    confirmación:"
+  kk: "Жаңа телефон нөмірін енгізіңіз. Біз оған растау кодын жібереміз:"
+  uz: "Yangi telefon raqamini kiriting. Unga tasdiqlash kodini yuboramiz:"
+  cz: "Zadejte nové telefonní číslo. Pošleme na něj potvrzovací kód:"
+  de: "Geben Sie eine neue Telefonnummer ein. Wir senden einen Bestätigungscode
+    dorthin:"
+  tr: "Yeni bir telefon numarası girin. Ona bir onay kodu göndereceğiz:"
+  zh: 请输入新的电话号码，我们将向其发送验证码：
+  fa: "یک شماره تلفن جدید وارد کنید. کد تأیید را به آن ارسال می‌کنیم:"
+auth-components-profileview-change-email-message2:
+  ru: Код подтверждения отправлен на электронный адрес %s. Введите его в поле ниже
+  en: A confirmation code has been sent to the email address %s. Enter it in the
+    field below
+  it: Un codice di conferma è stato inviato all’indirizzo email %s. Inseriscilo
+    nel campo sottostante
+  hy: Հաստատման կոդն ուղարկվել է %s էլ. հասցեին։ Մուտքագրեք այն ստորև
+  es: Se ha enviado un código de confirmación al correo %s. Introdúzcalo en el
+    campo de abajo
+  kk: Растау коды %s мекенжайына жіберілді. Оны төмендегі өріске енгізіңіз
+  uz: Tasdiqlash kodi %s manziliga yuborildi. Uni quyidagi maydonga kiriting
+  cz: Potvrzovací kód byl odeslán na e-mail %s. Zadejte jej do pole níže
+  de: Ein Bestätigungscode wurde an %s gesendet. Geben Sie ihn unten ein
+  tr: Onay kodu %s adresine gönderildi. Aşağıdaki alana girin
+  zh: 验证码已发送至邮箱 %s，请在下方输入
+  fa: کد تأیید به ایمیل %s ارسال شد. آن را در کادر زیر وارد کنید
+auth-components-profileview-change-phone-message2:
+  ru: Код подтверждения отправлен на номер телефона %s. Введите его в поле ниже
+  en: A verification code has been sent to the phone number %s. Enter it in the
+    field below
+  it: Un codice di verifica è stato inviato al numero %s. Inseriscilo nel campo
+    sottostante
+  hy: Հաստատման կոդն ուղարկվել է %s համարին։ Մուտքագրեք այն ստորև
+  es: Se ha enviado un código de verificación al número %s. Introdúzcalo en el
+    campo de abajo
+  kk: Растау коды %s нөміріне жіберілді. Оны төмендегі өріске енгізіңіз
+  uz: Tasdiqlash kodi %s raqamiga yuborildi. Uni quyidagi maydonga kiriting
+  cz: Ověřovací kód byl odeslán na číslo %s. Zadejte jej do pole níže
+  de: Ein Bestätigungscode wurde an die Nummer %s gesendet. Geben Sie ihn unten ein
+  tr: Doğrulama kodu %s numarasına gönderildi. Aşağıdaki alana girin
+  zh: 验证码已发送至电话 %s，请在下方输入
+  fa: کد تأیید به شماره %s ارسال شد. آن را در کادر زیر وارد کنید
+auth-components-profileview-change-email-message3:
+  ru: Код подтверждения отправлен на текущий электронный адрес %s. Введите его в
+    поле ниже
+  en: A confirmation code has been sent to the current email address %s. Enter it
+    in the field below
+  it: Un codice di conferma è stato inviato all’indirizzo email attuale %s.
+    Inseriscilo nel campo sottostante
+  hy: Հաստատման կոդն ուղարկվել է ընթացիկ %s էլ. հասցեին։ Մուտքագրեք այն ստորև
+  es: Se ha enviado un código de confirmación al correo actual %s. Introdúzcalo en
+    el campo de abajo
+  kk: Растау коды ағымдағы %s мекенжайына жіберілді. Оны төмендегі өріске енгізіңіз
+  uz: Tasdiqlash kodi joriy %s manziliga yuborildi. Uni quyidagi maydonga kiriting
+  cz: Potvrzovací kód byl odeslán na aktuální e-mail %s. Zadejte jej do pole níže
+  de: Ein Bestätigungscode wurde an die aktuelle Adresse %s gesendet. Geben Sie
+    ihn unten ein
+  tr: Onay kodu mevcut %s adresine gönderildi. Aşağıdaki alana girin
+  zh: 验证码已发送至当前邮箱 %s，请在下方输入
+  fa: کد تأیید به ایمیل فعلی %s ارسال شد. آن را در کادر زیر وارد کنید
+auth-components-profileview-change-phone-message3:
+  ru: Код подтверждения отправлен на текущий номер телефона %s. Введите его в поле
+    ниже
+  en: A verification code has been sent to the current phone number %s. Enter it
+    in the field below
+  it: Un codice di verifica è stato inviato al numero attuale %s. Inseriscilo nel
+    campo sottostante
+  hy: Հաստատման կոդն ուղարկվել է ընթացիկ %s համարին։ Մուտքագրեք այն ստորև
+  es: Se ha enviado un código de verificación al número actual %s. Introdúzcalo en
+    el campo de abajo
+  kk: Растау коды ағымдағы %s нөміріне жіберілді. Оны төмендегі өріске енгізіңіз
+  uz: Tasdiqlash kodi joriy %s raqamiga yuborildi. Uni quyidagi maydonga kiriting
+  cz: Ověřovací kód byl odeslán na aktuální číslo %s. Zadejte jej do pole níže
+  de: Ein Bestätigungscode wurde an die aktuelle Nummer %s gesendet. Geben Sie ihn
+    unten ein
+  tr: Doğrulama kodu mevcut %s numarasına gönderildi. Aşağıdaki alana girin
+  zh: 验证码已发送至当前电话 %s，请在下方输入
+  fa: کد تأیید به شماره فعلی %s ارسال شد. آن را در کادر زیر وارد کنید
+auth-components-profileview-security:
+  ru: Безопасность
+  en: Security
+  it: Sicurezza
+  hy: Անվտանգություն
+  es: Seguridad
+  kk: Қауіпсіздік
+  uz: Xavfsizlik
+  cz: Zabezpečení
+  de: Sicherheit
+  tr: Güvenlik
+  zh: 安全
+  fa: امنیت
+auth-components-profileview-two-factor:
+  ru: Двухфакторная аутентификация
+  en: Two-factor authentication
+  it: Autenticazione a due fattori
+  hy: Երկգործոն նույնականացում
+  es: Autenticación de dos factores
+  kk: Екі факторлы аутентификация
+  uz: Ikki bosqichli autentifikatsiya
+  cz: Dvoufázové ověření
+  de: Zwei-Faktor-Authentifizierung
+  tr: İki faktörlü kimlik doğrulama
+  zh: 双重身份验证
+  fa: احراز هویت دو مرحله‌ای
+auth-components-profileview-two-factor-app:
+  ru: Вход через приложение-аутентификатор
+  en: Sign-in with an authenticator app
+  it: Accesso con app di autenticazione
+  hy: Մուտք նույնականացման հավելվածով
+  es: Inicio de sesión con app de autenticación
+  kk: Аутентификатор қолданбасы арқылы кіру
+  uz: Autentifikator ilovasi orqali kirish
+  cz: Přihlášení pomocí ověřovací aplikace
+  de: Anmeldung mit Authenticator-App
+  tr: Kimlik doğrulama uygulamasıyla giriş
+  zh: 使用身份验证器应用登录
+  fa: ورود با برنامه احراز هویت
+auth-components-profileview-two-factor-disable-confirm:
+  ru: Отключить двухфакторную аутентификацию? Это снизит защиту аккаунта.
+  en: Disable two-factor authentication? This will reduce account protection.
+  it: Disattivare l’autenticazione a due fattori? Questo ridurrà la protezione
+    dell’account.
+  hy: Անջատե՞լ երկգործոն նույնականացումը։ Սա կնվազեցնի հաշվի պաշտպանությունը։
+  es: ¿Desactivar la autenticación de dos factores? Esto reducirá la protección de
+    la cuenta.
+  kk: Екі факторлы аутентификацияны өшіру керек пе? Бұл аккаунт қорғанысын
+    төмендетеді.
+  uz: Ikki bosqichli autentifikatsiya o‘chirilsinmi? Bu hisob himoyasini
+    pasaytiradi.
+  cz: Vypnout dvoufázové ověření? Sníží to ochranu účtu.
+  de: Zwei-Faktor-Authentifizierung deaktivieren? Dadurch sinkt der Kontoschutz.
+  tr: İki faktörlü kimlik doğrulama kapatılsın mı? Bu, hesap korumasını azaltır.
+  zh: 要关闭双重身份验证吗？这会降低账户的安全性。
+  fa: احراز هویت دو مرحله‌ای غیرفعال شود؟ این کار امنیت حساب را کاهش می‌دهد.
+auth-components-profileview-two-factor-app-disable-confirm:
+  ru: Отключить вход через приложение-аутентификатор?
+  en: Disable sign-in with an authenticator app?
+  it: Disattivare l’accesso con app di autenticazione?
+  hy: Անջատե՞լ մուտքը նույնականացման հավելվածով։
+  es: ¿Desactivar el inicio de sesión con app de autenticación?
+  kk: Аутентификатор қолданбасы арқылы кіруді өшіру керек пе?
+  uz: Autentifikator ilovasi orqali kirish o‘chirilsinmi?
+  cz: Vypnout přihlášení pomocí ověřovací aplikace?
+  de: Anmeldung mit Authenticator-App deaktivieren?
+  tr: Kimlik doğrulama uygulamasıyla giriş kapatılsın mı?
+  zh: 要关闭使用身份验证器应用登录吗？
+  fa: ورود با برنامه احراز هویت غیرفعال شود؟
+auth-components-profileview-disable:
+  ru: Отключить
+  en: Disable
+  it: Disattiva
+  hy: Անջատել
+  es: Desactivar
+  kk: Өшіру
+  uz: O‘chirish
+  cz: Vypnout
+  de: Deaktivieren
+  tr: Kapat
+  zh: 关闭
+  fa: غیرفعال کردن
+auth-components-profileview-cancel:
+  ru: Отмена
+  en: Cancel
+  it: Annulla
+  hy: Չեղարկել
+  es: Cancelar
+  kk: Болдырмау
+  uz: Bekor qilish
+  cz: Zrušit
+  de: Abbrechen
+  tr: İptal
+  zh: 取消
+  fa: لغو
+auth-components-profileview-logout:
+  ru: Выйти
+  en: Log out
+  it: Esci
+  hy: Ելք
+  es: Cerrar sesión
+  kk: Шығу
+  uz: Chiqish
+  cz: Odhlásit se
+  de: Abmelden
+  tr: Çıkış yap
+  zh: 退出登录
+  fa: خروج
+auth-components-profileview-logout-all:
+  ru: Выйти на всех устройствах
+  en: Log out on all devices
+  it: Esci da tutti i dispositivi
+  hy: Ելք բոլոր սարքերից
+  es: Cerrar sesión en todos los dispositivos
+  kk: Барлық құрылғыдан шығу
+  uz: Barcha qurilmalardan chiqish
+  cz: Odhlásit ze všech zařízení
+  de: Auf allen Geräten abmelden
+  tr: Tüm cihazlardan çıkış yap
+  zh: 在所有设备上退出
+  fa: خروج از همه دستگاه‌ها
+auth-components-profileview-logout-all-confirm:
+  ru: Завершить все сеансы, включая текущий?
+  en: End all sessions, including the current one?
+  it: Terminare tutte le sessioni, inclusa quella attuale?
+  hy: Ավարտե՞լ բոլոր սեանսները, ներառյալ ընթացիկը։
+  es: ¿Cerrar todas las sesiones, incluida la actual?
+  kk: Барлық сеансты, соның ішінде ағымдағысын аяқтау керек пе?
+  uz: Barcha seanslar, jumladan joriysi ham yakunlansinmi?
+  cz: Ukončit všechny relace včetně aktuální?
+  de: Alle Sitzungen einschließlich der aktuellen beenden?
+  tr: Mevcut oturum dahil tüm oturumlar sonlandırılsın mı?
+  zh: 要结束所有会话（包括当前会话）吗？
+  fa: همه نشست‌ها، از جمله نشست فعلی، پایان یابد؟
+auth-components-profileview-error:
+  ru: Не удалось выполнить операцию
+  en: The operation could not be completed
+  it: Impossibile completare l’operazione
+  hy: Գործողությունը չհաջողվեց կատարել
+  es: No se pudo completar la operación
+  kk: Операцияны орындау мүмкін болмады
+  uz: Amalni bajarib bo‘lmadi
+  cz: Operaci nelze dokončit
+  de: Der Vorgang konnte nicht abgeschlossen werden
+  tr: İşlem tamamlanamadı
+  zh: 无法完成操作
+  fa: عملیات انجام نشد

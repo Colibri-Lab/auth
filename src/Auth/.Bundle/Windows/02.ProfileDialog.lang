@@ -1,0 +1,13 @@
+auth-windows-profiledialog-unavailable:
+  ru: Сервис авторизации недоступен
+  en: The authorization service is unavailable
+  it: Il servizio di autorizzazione non è disponibile
+  hy: Նույնականացման ծառայությունը հասանելի չէ
+  es: El servicio de autorización no está disponible
+  kk: Авторизация қызметі қолжетімсіз
+  uz: Avtorizatsiya xizmati mavjud emas
+  cz: Autorizační služba není dostupná
+  de: Der Anmeldedienst ist nicht verfügbar
+  tr: Yetkilendirme hizmeti kullanılamıyor
+  zh: 授权服务不可用
+  fa: سرویس احراز هویت در دسترس نیست

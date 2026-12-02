@@ -1112,7 +1112,12 @@ class MemberController extends WebController
         $patronymic = $payloadArray['patronymic'] ?? $post->{'patronymic'};
         $gender = $payloadArray['gender'] ?? $post->{'gender'};
         $birthdate = $payloadArray['birthdate'] ?? $post->{'birthdate'};
-        $avatar = $payloadArray['avatar'] ?? $post->{'avatar'};
+        if (array_key_exists('avatar', $payloadArray) || $post->{'avatar'} !== null) {
+            $avatar = $payloadArray['avatar'] ?? $post->{'avatar'};
+        } else {
+            // Profile edits without an avatar field must keep the current avatar.
+            $avatar = $member->avatar;
+        }
 
         if (!$firstName || !$lastName) {
             return $this->Finish(400, 'Bad Request', ['message' => '#{auth-errors-member-data-incorrect}', 'code' => 400]);

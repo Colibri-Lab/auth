@@ -3,6 +3,12 @@ lang-cookie-domain: test.colibrilab.pro
   
 texts: include(auth-langtexts.yaml)
 
+profile:
+  application: auth-profile
+
+fileserver-token:
+  public: 7ff14232c598f39ba49263413f210d2b
+
 databases:
 
   storages: include(auth-storages.yaml)

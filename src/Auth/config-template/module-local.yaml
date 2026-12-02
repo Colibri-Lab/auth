@@ -1,6 +1,12 @@
 
 texts: include(auth-langtexts.yaml)
 
+profile:
+  application: auth-profile
+
+fileserver-token:
+  public: fa74b8e9cef9acf06153fafc3c799acd
+
 lang-cookie-domain: local.bsft.loc
 
 databases:

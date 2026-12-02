@@ -1,0 +1,58 @@
+<div ComponentName="App.Modules.Auth.Components.ProfileView">
+	<!-- auth-components-profileview -->
+	<FlexBox name="panel" className="auth-profile-view" direction="column" shown="true">
+		<FlexBox name="header" className="auth-profile-view-header" shown="true">
+			<FlexBox name="heading" direction="column" shown="true">
+				<TextSpan name="caption" value="#{auth-components-profileview-caption}" shown="true" />
+				<H2 name="title" shown="true" />
+			</FlexBox>
+		</FlexBox>
+		<TextSpan name="error" shown="false" />
+		<FlexBox name="identity" shown="true">
+			<FlexBox name="avatar-box" direction="column" shown="true">
+				<Pane name="avatar-frame" shown="true">
+					<Image name="avatar" size="cover" position="center" repeat="no-repeat" shown="false" />
+					<TextSpan name="initials" shown="true" />
+				</Pane>
+				<UploadButton name="avatar-upload" value="#{auth-components-profileview-avatar-change}" allowTypes="jpg,jpeg,png,gif,webp" allowSize="5242880" multiple="false" shown="true" />
+			</FlexBox>
+			<FieldsViewer name="fields" showUnsetFields="false" shown="true">
+				<fields>
+					{
+						email: {
+							component: 'Text',
+							desc: '#{auth-components-profileview-email}'
+						},
+						phone: {
+							component: 'Text',
+							desc: '#{auth-components-profileview-phone}'
+						},
+						birthdate: {
+							component: 'Text',
+							desc: '#{auth-components-profileview-birthdate}'
+						},
+						gender: {
+							component: 'Text',
+							desc: '#{auth-components-profileview-gender}'
+						}
+					}
+				</fields>
+			</FieldsViewer>
+		</FlexBox>
+		<FlexBox name="profile-actions" shown="true">
+			<SimpleButton name="edit-profile" value="#{auth-components-profileview-edit-profile}" shown="true" />
+			<SimpleButton name="change-password" value="#{auth-components-profileview-change-password}" shown="true" />
+			<SimpleButton name="change-email" value="#{auth-components-profileview-change-email}" shown="false" />
+			<SimpleButton name="change-phone" value="#{auth-components-profileview-change-phone}" shown="false" />
+		</FlexBox>
+		<FlexBox name="security" direction="column" shown="false">
+			<H3 name="security-title" value="#{auth-components-profileview-security}" shown="true" />
+			<Checkbox name="two-factor" placeholder="#{auth-components-profileview-two-factor}" shown="false" />
+			<Checkbox name="two-factor-app" placeholder="#{auth-components-profileview-two-factor-app}" shown="false" />
+		</FlexBox>
+		<FlexBox name="session" shown="true">
+			<SimpleButton name="logout" value="#{auth-components-profileview-logout}" shown="true" />
+			<SimpleButton name="logout-all" value="#{auth-components-profileview-logout-all}" shown="true" />
+		</FlexBox>
+	</FlexBox>
+</div>

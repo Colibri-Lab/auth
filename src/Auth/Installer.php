@@ -31,8 +31,13 @@ class Installer
 
         $modules = self::_loadConfig($file);
         if (is_array($modules['entries'])) {
-            foreach ($modules['entries'] as $entry) {
+            foreach ($modules['entries'] as $index => $entry) {
                 if ($entry['name'] === 'Auth') {
+                    $for = (array)($entry['for'] ?? []);
+                    if (!in_array('auth-profile', $for, true)) {
+                        $modules['entries'][$index]['for'] = array_merge($for, ['auth-profile']);
+                        self::_saveConfig($file, $modules);
+                    }
                     return;
                 }
             }
@@ -47,7 +52,7 @@ class Installer
                 'desc' => 'Система авторизации Colibri',
                 'enabled' => true,
                 'visible' => true,
-                'for' => ['manage', 'auth'],
+                'for' => ['manage', 'auth', 'auth-profile'],
                 'config' => 'include(/config/auth.yaml)'
             ]
         ]);
@@ -60,6 +65,10 @@ class Installer
     {
         $hosts = self::_loadConfig($file);
         if (isset($hosts['domains']['auth'])) {
+            if (!isset($hosts['domains']['auth-profile'])) {
+                $hosts['domains'] = self::_withProfileDomain($hosts['domains'], $mode);
+                self::_saveConfig($file, $hosts);
+            }
             return;
         }
 
@@ -74,8 +83,43 @@ class Installer
             $hosts['domains']['manage'] = array_merge($hosts['domains']['manage'], ['backend.auth.colibrilab.pro']);
             $hosts['domains']['auth'] = ['auth.colibrilab.pro', '*.auth.colibrilab.pro'];
         }
+        $hosts['domains'] = self::_withProfileDomain($hosts['domains'], $mode);
         self::_saveConfig($file, $hosts);
 
+    }
+
+    /**
+     * Inserts the standalone profile site domain before the auth domain, because the first matching domain wins.
+     * @param array $domains Domain map from hosts.yaml.
+     * @param string $mode Application mode.
+     * @return array Domain map including the auth-profile entry.
+     * @static
+     * @private
+     * @ignore
+     */
+    private static function _withProfileDomain(array $domains, string $mode): array
+    {
+        $profileHosts = [
+            'local' => ['profile_auth-v5.local.bsft.loc'],
+            'test' => ['profile.auth.test.colibrilab.pro'],
+            'prod' => ['profile.auth.colibrilab.pro']
+        ];
+        if (!isset($profileHosts[$mode]) || isset($domains['auth-profile'])) {
+            return $domains;
+        }
+
+        $result = [];
+        foreach ($domains as $key => $value) {
+            if ($key === 'auth') {
+                $result['auth-profile'] = $profileHosts[$mode];
+            }
+            $result[$key] = $value;
+        }
+        if (!isset($result['auth-profile'])) {
+            $result['auth-profile'] = $profileHosts[$mode];
+        }
+
+        return $result;
     }
 
     private static function _copyOrSymlink($mode, $pathFrom, $pathTo, $fileFrom, $fileTo): void

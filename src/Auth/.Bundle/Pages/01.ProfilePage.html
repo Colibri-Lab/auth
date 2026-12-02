@@ -1,0 +1,11 @@
+<div ComponentName="App.Modules.Auth.Pages.ProfilePage">
+	<!-- auth-pages-profilepage -->
+	<FlexBox name="topbar" shown="true">
+		<TextSpan name="brand" value="#{auth-pages-profilepage-title}" shown="true" />
+		<Components.LangSelector name="language" shown="true" />
+	</FlexBox>
+	<FlexBox name="content" direction="column" shown="true">
+		<Components.SignInPanel name="sign-in" shown="false" />
+		<Components.ProfileView name="profile" shown="false" />
+	</FlexBox>
+</div>
