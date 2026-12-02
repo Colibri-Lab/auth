@@ -1,0 +1,15 @@
+body,
+td,
+textarea,
+input,
+button {
+	font-family: "Noto Sans Armenian", serif;
+}
+
+:not([lang="hy"]) body,
+:not([lang="hy"]) body td,
+:not([lang="hy"]) body textarea,
+:not([lang="hy"]) body input,
+:not([lang="hy"]) body button {
+	font-family: "Noto Sans Display", serif;
+}
