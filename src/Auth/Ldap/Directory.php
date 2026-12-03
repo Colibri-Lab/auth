@@ -6,6 +6,7 @@ use App\Modules\Auth\Models\Application;
 use App\Modules\Auth\Models\Applications;
 use App\Modules\Auth\Models\Member;
 use App\Modules\Auth\Models\Members;
+use Colibri\Common\TwoFactorHelper;
 use InvalidArgumentException;
 use OverflowException;
 
@@ -62,9 +63,13 @@ class Directory
 
     /**
      * Authenticates a login, email, phone or canonical user DN.
+     *
+     * A member with an authenticator application must append the current
+     * six-digit TOTP code to the password, because simple Bind carries both
+     * factors in its single password field.
      * @public
      * @param string $identity Presented identity.
-     * @param string $password Presented password.
+     * @param string $password Presented password, with the TOTP code appended when enabled.
      * @return string|null Member token, or null on rejection.
      */
     public function Authenticate(string $identity, string $password): ?string
@@ -78,7 +83,19 @@ class Directory
         } elseif (!str_contains($identity, '=')) {
             $member = Members::LoadByLogin($identity) ?? Members::LoadByEmail($identity) ?? Members::LoadByPhone($identity);
         }
-        if ($member === null || !$this->_eligible($member, $this->_application()) || !$member->Authorize($password)) {
+        if ($member === null || !$this->_eligible($member, $this->_application())) {
+            return null;
+        }
+        $secret = (string)$member->two_factor_application;
+        if ($secret !== '') {
+            if (!preg_match('/^(.+)([0-9]{6})$/sD', $password, $parts)) {
+                return null;
+            }
+            $password = $parts[1];
+            if (!$member->Authorize($password) || !TwoFactorHelper::Verify($secret, $parts[2])) {
+                return null;
+            }
+        } elseif (!$member->Authorize($password)) {
             return null;
         }
         $member->UpgradePasswordHash($password);
@@ -211,7 +228,11 @@ class Directory
     }
 
     /**
-     * Restricts LDAP to active, single-factor members of configured roles.
+     * Restricts LDAP to active members of configured roles.
+     *
+     * Members with interactive email two-factor stay excluded because simple
+     * Bind cannot deliver a mailed code; authenticator-application members are
+     * allowed and must append their TOTP code to the Bind password.
      * @private
      * @ignore
      * @param Member $member Candidate member.
@@ -220,7 +241,7 @@ class Directory
      */
     private function _eligible(Member $member, Application $application): bool
     {
-        return !$member->blocked && !$member->two_factor && !$member->two_factor_application
+        return !$member->blocked && !$member->two_factor
             && preg_match('/^[a-f0-9]{32}$/D', (string)$member->token) === 1
             && $member->GetApplicationRole($application) !== null;
     }

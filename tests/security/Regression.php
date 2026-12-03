@@ -14,6 +14,7 @@ use App\Modules\Auth\Models\Member;
 use App\Modules\Auth\Models\Members;
 use App\Modules\Auth\Models\Sessions;
 use Colibri\App;
+use Colibri\Common\TwoFactorHelper;
 use Colibri\Data\Storages\Models\DataRow;
 use Colibri\Encryption\Crypt;
 use Colibri\Utils\Cache\Mem;
@@ -143,6 +144,7 @@ class Regression
                 $this->_administration($alice, $bob, $password, $headers);
                 $this->_device($bob, $headers);
                 $this->_reset($alice, $password, $headers);
+                $this->_ldapTotp($password);
             }
         } finally {
             $this->_cleanup();
@@ -658,6 +660,40 @@ class Regression
         $member->two_factor = false;
         $this->_save($member);
         return $member;
+    }
+
+    /**
+     * Verifies LDAP Bind factor handling for TOTP and email two-factor members.
+     * @private
+     * @ignore
+     * @param string $password Fixture password.
+     * @return void
+     */
+    private function _ldapTotp(string $password): void
+    {
+        $member = $this->_member('ldap-totp', $password);
+        $member->two_factor_application = TwoFactorHelper::Generate();
+        $this->_save($member);
+        $directory = new Directory($this->_application->key, $this->_application->token);
+        $this->_check('ldap-totp-member-stays-listed', $directory->IsAuthorized($member->token));
+        $this->_check('ldap-totp-bind-rejects-password-alone', $directory->Authenticate($member->email, $password) === null);
+        $slice = (int)floor(time() / 30);
+        $valid = [];
+        for ($offset = -2; $offset <= 2; $offset++) {
+            $valid[] = TwoFactorHelper::Degenerate($member->two_factor_application, $slice + $offset);
+        }
+        $wrong = '000000';
+        while (in_array($wrong, $valid, true)) {
+            $wrong = str_pad((string)((intval($wrong) + 1) % 1000000), 6, '0', STR_PAD_LEFT);
+        }
+        $this->_check('ldap-totp-bind-rejects-wrong-code', $directory->Authenticate($member->email, $password . $wrong) === null);
+        $this->_check('ldap-totp-bind-accepts-password-with-code', $directory->Authenticate($member->email, $password . TwoFactorHelper::Degenerate($member->two_factor_application)) === $member->token);
+        $member = Members::LoadById($member->id);
+        $member->two_factor_application = null;
+        $member->two_factor = true;
+        $this->_save($member);
+        $this->_check('ldap-email-two-factor-member-stays-excluded', !$directory->IsAuthorized($member->token)
+            && $directory->Authenticate($member->email, $password) === null);
     }
 
     /**
