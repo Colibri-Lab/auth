@@ -14,13 +14,15 @@ auth-oidc-rotate-secret:
 auth-oidc-rotate-confirm:
   ru: Старый секрет перестанет работать. Новый будет показан только один раз.
   en: The previous secret will stop working. The new one will be shown only once.
-  it: Il vecchio segreto smetterà di funzionare. Il nuovo sarà mostrato una sola volta.
+  it: Il vecchio segreto smetterà di funzionare. Il nuovo sarà mostrato una sola
+    volta.
   hy: Հին գաղտնիքը կդադարի գործել։ Նորը կցուցադրվի միայն մեկ անգամ։
   es: El secreto anterior dejará de funcionar. El nuevo se mostrará una sola vez.
   kk: Ескі құпия жұмысын тоқтатады. Жаңасы тек бір рет көрсетіледі.
   uz: Eski sir ishlamaydi. Yangisi faqat bir marta ko‘rsatiladi.
   cz: Původní klíč přestane fungovat. Nový se zobrazí pouze jednou.
-  de: Das bisherige Geheimnis funktioniert nicht mehr. Das neue wird nur einmal angezeigt.
+  de: Das bisherige Geheimnis funktioniert nicht mehr. Das neue wird nur einmal
+    angezeigt.
   tr: Eski gizli anahtar çalışmayı durdurur. Yenisi yalnızca bir kez gösterilir.
   zh: 旧密钥将失效，新密钥只显示一次。
   fa: رمز قبلی از کار می‌افتد. رمز جدید فقط یک بار نمایش داده می‌شود.

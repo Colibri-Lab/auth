@@ -4559,6 +4559,7 @@ oidc_clients:
         readonly: false
         list: true
         template: false
+        viewer: Colibri.UI.SelectViewer
         component-params: Параметры компонента Colibri.UI.Forms.Select
         multiple: false
         searchable: false

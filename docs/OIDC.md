@@ -106,7 +106,8 @@ In the Auth administration storage editor:
    intended Auth application, and the exact HTTPS callback URI. Leave it disabled.
 2. Save it; Auth generates the immutable `client_id`.
 3. Use **Create or rotate secret** from the record context menu. Copy the secret
-   directly to the consumer's private configuration; it is shown only once.
+   from the dialog's read-only text field directly to the consumer's private
+   configuration; it is shown only once.
 4. Enable and save the client.
 
 For `gitlab.atg.loc`, the callback is exactly:
@@ -125,6 +126,12 @@ storage/lookup APIs omit stored client-secret hashes.
 Keep a working local administrator account. Merge this example into the existing
 `/etc/gitlab/gitlab.rb`; do not discard other providers or unrelated settings.
 Insert the real client ID/secret privately on GitLab, never in chat.
+
+Linux package installations use GitLab's bundled CA store, separately from the
+operating system's store. For a private issuer CA, install its trusted root
+certificate in `/etc/gitlab/trusted-certs/` and run
+`sudo -A gitlab-ctl reconfigure`. A successful system `curl` does not prove that
+GitLab trusts the issuer. Do not disable TLS certificate verification.
 
 ```ruby
 gitlab_rails['omniauth_enabled'] = true

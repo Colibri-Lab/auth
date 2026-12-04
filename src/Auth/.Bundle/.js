@@ -408,9 +408,22 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
                         '#{auth-oidc-rotate-confirm}',
                         '#{auth-oidc-rotate-secret}'
                     ).then(() => this.RotateSecret(data.id)).then(response => {
-                        const secret = String(response.result.client_secret).encodeHTML();
-                        App.Alert.Show('#{auth-oidc-secret-title}', '#{auth-oidc-secret-once}<br>' + secret);
+                        const secret = String(response.result.client_secret);
+                        const dialog = App.Prompt.Show('#{auth-oidc-secret-title}', {
+                            client_secret: {
+                                component: 'Text',
+                                desc: '#{auth-oidc-secret-once}',
+                                params: {
+                                    readonly: true
+                                }
+                            }
+                        }, null, {client_secret: secret});
                         resolve();
+                        return dialog.catch(error => {
+                            if (error) {
+                                throw error;
+                            }
+                        });
                     }).catch(error => {
                         if (error) {
                             App.Notices.Add(new Colibri.UI.Notice('#{auth-oidc-secret-error}', Colibri.UI.Notice.Error));
