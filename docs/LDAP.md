@@ -65,7 +65,7 @@ supervisor. The installer places `auth-ldap-service.conf.template` in the booth'
 `bin/` directory. Install it as a systemd unit:
 
 ```sh
-install -d -m 700 /etc/colibri
+mkdir -p /etc/colibri   # keep the mode of an existing directory
 install -m 600 /dev/null /etc/colibri/auth-ldap.env   # then fill it in
 sed -e "s|\[\[working-dir\]\]|$PWD|g" \
     -e "s|\[\[cert-path\]\]|/etc/letsencrypt/live/<host>/fullchain.pem|" \
