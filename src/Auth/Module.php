@@ -79,7 +79,7 @@ class Module extends BaseModule
     /**
      * List of controllers that require authorization
      * @var array
-     * @public
+     * @public 
      */
     public const NeedAuthorization = [
         SessionController::class,
