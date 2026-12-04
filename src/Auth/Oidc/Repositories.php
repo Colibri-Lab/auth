@@ -281,7 +281,7 @@ class Repositories implements
      */
     public function getScopeEntityByIdentifier(string $identifier): ?ScopeEntityInterface
     {
-        return in_array($identifier, ['openid', 'profile', 'email'], true) ? new Scope($identifier) : null;
+        return in_array($identifier, ['openid', 'profile', 'email', 'groups'], true) ? new Scope($identifier) : null;
     }
 
     /**

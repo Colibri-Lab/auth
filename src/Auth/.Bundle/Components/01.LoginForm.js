@@ -370,6 +370,31 @@ App.Modules.Auth.Components.LoginForm = class extends Colibri.UI.Component  {
     }
 
     /**
+     * Delivers an OAuth form_post authorization response to the registered redirect URI.
+     * @private
+     * @ignore
+     * @param {String} action Registered redirect URI.
+     * @param {Object} fields Authorization response parameters.
+     * @returns {void}
+     */
+    _postOidcResponse(action, fields) {
+        // A top-level form submission is required by the OAuth form_post response mode.
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = action;
+        form.style.display = 'none';
+        Object.entries(fields).forEach(([name, value]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = String(value);
+            form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
+    }
+
+    /**
      * Submits only the credentials required by the current OAuth phase.
      * @private
      * @ignore
@@ -390,7 +415,11 @@ App.Modules.Auth.Components.LoginForm = class extends Colibri.UI.Component  {
             const result = response.result;
             this._form.value = {};
             if (result?.stage === 'complete' && typeof result.redirect === 'string') {
-                window.location.assign(result.redirect);
+                if (result.method === 'post') {
+                    this._postOidcResponse(result.redirect, result.fields ?? {});
+                } else {
+                    window.location.assign(result.redirect);
+                }
                 return;
             }
             if (result?.stage !== 'totp' && result?.stage !== 'email') {

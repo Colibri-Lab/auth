@@ -4569,7 +4569,7 @@ oidc_clients:
         fa: هش رمز سرویس‌گیرنده
       type: varchar
       length: "255"
-      component: Colibri.UI.Forms.HiddenField
+      component: Colibri.UI.Forms.Hidden
       class: string
       params:
         readonly: true

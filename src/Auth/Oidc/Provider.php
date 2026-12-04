@@ -18,7 +18,6 @@ use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 use League\OAuth2\Server\ResourceServer;
 use OpenIDConnectServer\ClaimExtractor;
 use OpenIDConnectServer\Grant\AuthCodeGrant;
-use OpenIDConnectServer\IdTokenResponse;
 use OpenIDConnectServer\StaticIssuerResolver;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
@@ -290,14 +289,14 @@ class Provider
             'userinfo_endpoint' => $this->_issuer . '/oauth/userinfo',
             'jwks_uri' => $this->_issuer . '/oauth/jwks',
             'response_types_supported' => ['code'],
-            'response_modes_supported' => ['query'],
+            'response_modes_supported' => ['query', 'form_post'],
             'grant_types_supported' => ['authorization_code'],
             'subject_types_supported' => ['public'],
             'id_token_signing_alg_values_supported' => ['RS256'],
             'token_endpoint_auth_methods_supported' => ['client_secret_basic', 'client_secret_post'],
-            'scopes_supported' => ['openid', 'profile', 'email'],
+            'scopes_supported' => ['openid', 'profile', 'email', 'groups'],
             'claims_supported' => [
-                'sub', 'name', 'given_name', 'family_name', 'preferred_username', 'email', 'email_verified'
+                'sub', 'name', 'given_name', 'family_name', 'preferred_username', 'email', 'email_verified', 'groups'
             ],
             'code_challenge_methods_supported' => ['S256']
         ];
@@ -340,7 +339,7 @@ class Provider
         if (isset($parameters['code_challenge_method']) && !isset($parameters['code_challenge'])) {
             throw OAuthServerException::invalidRequest('code_challenge');
         }
-        if (isset($parameters['response_mode']) && $parameters['response_mode'] !== 'query') {
+        if (isset($parameters['response_mode']) && !in_array($parameters['response_mode'], ['query', 'form_post'], true)) {
             throw OAuthServerException::invalidRequest('response_mode');
         }
         if (isset($parameters['prompt']) && $parameters['prompt'] !== 'login') {
@@ -413,7 +412,11 @@ class Provider
             throw OAuthServerException::accessDenied('The member is unavailable');
         }
         $identity = new Identity($member);
-        return ['sub' => $id] + (new ClaimExtractor())->extract($scopes, $identity->getClaims());
+        $claims = ['sub' => $id] + (new ClaimExtractor())->extract($scopes, $identity->getClaims());
+        if (in_array('groups', $scopes, true)) {
+            $claims['groups'] = $client->GetMemberGroups($member);
+        }
+        return $claims;
     }
 
     /**

@@ -239,6 +239,29 @@ class OidcClient extends BaseModelDataRow
     }
 
     /**
+     * Returns the member's role names defined by this client's application.
+     * @public
+     * @param Member $member Authorized member.
+     * @return string[] Application role names released as the OpenID groups claim.
+     */
+    public function GetMemberGroups(Member $member): array
+    {
+        $application = $this->application;
+        if (!$application instanceof Application) {
+            return [];
+        }
+        $names = $member->GetRoleNames();
+        $groups = [];
+        foreach ($application->params->roles ?? [] as $role) {
+            $name = (string)$role->name;
+            if ($name !== '' && in_array($name, $names, true)) {
+                $groups[] = $name;
+            }
+        }
+        return array_values(array_unique($groups));
+    }
+
+    /**
      * Indicates whether this row entered persistence through the guarded method.
      * @public
      * @return bool Whether guarded persistence is in progress.

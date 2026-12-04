@@ -169,6 +169,45 @@ References:
 - [GitLab OpenID Connect configuration](https://docs.gitlab.com/administration/auth/oidc/)
 - [GitLab common OmniAuth settings](https://docs.gitlab.com/integration/omniauth/)
 
+## Technitium DNS Server SSO
+
+Technitium uses ASP.NET OpenID Connect with the authorization-code flow,
+`response_mode=form_post`, PKCE S256 and form-body client credentials. Its
+callback is `<console-origin>/sso/callback`.
+
+Prerequisites:
+
+1. Enable HTTPS for the Technitium web console with a certificate trusted by
+   the browsers (for example from the ATG CA), e.g.
+   `https://technitium.atg.loc:53443`. The SSO correlation cookies are
+   `SameSite=None; Secure`, and Auth accepts only HTTPS callbacks.
+2. The Technitium host must trust the CA of the Auth issuer certificate, and
+   Technitium's own resolver must resolve the issuer host
+   (`profile.auth.atg.loc`).
+3. Keep a working local Technitium administrator for recovery.
+
+Register an Auth client whose application holds the roles to map, with the
+callback, for example:
+
+```text
+https://technitium.atg.loc:53443/sso/callback
+```
+
+Technitium SSO settings:
+
+| Field | Value |
+| --- | --- |
+| Authority | `https://profile.auth.atg.loc` |
+| Metadata Address | `https://profile.auth.atg.loc/.well-known/openid-configuration` |
+| Client ID / Secret | from the Auth client record |
+| Scopes | `openid profile email groups` |
+| Group Map | Auth role name (e.g. `admin`) → Technitium group (e.g. `Administrators`) |
+
+The `groups` claim contains the member's role names that are defined in the
+client's Auth application (the same set as the LDAP `memberOf` mapping).
+Technitium uses `sub` as the SSO identifier and `preferred_username` as the
+user name. Saving SSO settings restarts the Technitium web service.
+
 ## Protocol and limits
 
 | Endpoint | Method |
@@ -179,7 +218,8 @@ References:
 | `/oauth/token` | POST, form URL-encoded |
 | `/oauth/userinfo` | GET, bearer token |
 
-Supported scopes are `openid`, `profile`, `email`; ID tokens use RS256.
+Supported scopes are `openid`, `profile`, `email`, `groups`; ID tokens use
+RS256. Response modes `query` and `form_post` are supported.
 Client authentication supports HTTP Basic and form-body credentials. PKCE, when
 used, requires S256; `plain` is rejected. Authorization codes are single-use and
 expire after two minutes; access/ID tokens last ten minutes. Browser interactions

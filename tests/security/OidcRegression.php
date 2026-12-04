@@ -385,7 +385,8 @@ class OidcRegression
         $this->_check('signed-id-token-claims', $claims->iss === $this->_issuer
             && (string)$claims->sub === (string)$this->_member->id
             && in_array($this->_client->client_id, $audience, true)
-            && $claims->nonce === $flow['nonce']);
+            && $claims->nonce === $flow['nonce']
+            && !isset($claims->groups));
         $this->_check('token-lifetime', ($token['body']['expires_in'] ?? 0) >= 598
             && $token['body']['expires_in'] <= 600
             && $claims->exp - $claims->iat >= 598
@@ -417,9 +418,19 @@ class OidcRegression
         $replay = $this->_token($flow, $code);
         $this->_check('authorization-code-single-use', ($replay['body']['error'] ?? null) === 'invalid_grant');
 
-        $flow = $this->_start();
+        $invalid = $this->_authorize(['response_mode' => 'fragment']);
+        $this->_check('unsupported-response-mode-rejected', $invalid['status'] >= 400 && $invalid['status'] < 500);
+        $flow = $this->_start(['scope' => 'openid profile email groups', 'response_mode' => 'form_post']);
         $login = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $code = $this->_code($flow, $login);
+        $fields = $login['body']['fields'] ?? [];
+        $this->_require('form-post-response', $login['status'] === 200
+            && ($login['body']['stage'] ?? null) === 'complete'
+            && ($login['body']['method'] ?? null) === 'post'
+            && ($login['body']['redirect'] ?? null) === $this->_redirect
+            && ($fields['state'] ?? null) === $flow['state']
+            && is_string($fields['code'] ?? null)
+            && array_keys($fields) === ['code', 'state']);
+        $code = $fields['code'];
         $parameters = $this->_tokenParameters($flow, $code);
         unset($parameters['client_id'], $parameters['client_secret']);
         $basic = base64_encode($this->_client->client_id . ':' . $this->_clientSecret);
@@ -428,6 +439,12 @@ class OidcRegression
             'Authorization: Basic ' . $basic
         ]);
         $this->_check('client-secret-basic', $token['status'] === 200 && isset($token['body']['id_token']));
+        $claims = JWT::decode($token['body']['id_token'], JWK::parseKeySet($jwks['body']));
+        $userinfo = $this->_request('GET', '/oauth/userinfo', [], ['Authorization: Bearer ' . $token['body']['access_token']]);
+        $this->_check('groups-claim-lists-application-roles', ($claims->groups ?? null) === ['user']
+            && ($userinfo['body']['groups'] ?? null) === ['user']
+            && in_array('groups', $discovery['body']['scopes_supported'] ?? [], true)
+            && in_array('form_post', $discovery['body']['response_modes_supported'] ?? [], true));
     }
 
     /**
@@ -498,16 +515,16 @@ class OidcRegression
      * @ignore
      * @return array Transaction parameters and cookie.
      */
-    private function _start(): array
+    private function _start(array $override = []): array
     {
         $verifier = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
         $state = bin2hex(random_bytes(16));
         $nonce = bin2hex(random_bytes(16));
-        $response = $this->_authorize([
+        $response = $this->_authorize(array_replace([
             'state' => $state,
             'nonce' => $nonce,
             'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=')
-        ]);
+        ], $override));
         $location = $response['headers']['location'] ?? '';
         $cookie = $response['headers']['set-cookie'] ?? '';
         $parts = parse_url($location);

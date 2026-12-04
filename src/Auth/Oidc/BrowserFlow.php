@@ -104,7 +104,7 @@ class BrowserFlow
      * @param string $transaction Browser transaction identifier.
      * @param string $cookie Host-only cookie value.
      * @param array $input Credentials for the current phase.
-     * @return array{stage: string, redirect?: string} Next phase or client redirect.
+     * @return array{stage: string, redirect?: string, method?: string, fields?: array<string, string>} Next phase or client redirect.
      */
     public function Authenticate(string $transaction, string $cookie, array $input): array
     {
@@ -312,7 +312,7 @@ class BrowserFlow
      * @param string $transaction Transaction identifier.
      * @param array $state Authorization transaction.
      * @param Member $member Authenticated member.
-     * @return array{stage: string, redirect: string} Completed authorization.
+     * @return array{stage: string, redirect: string, method?: string, fields?: array<string, string>} Completed authorization.
      */
     private function _complete(string $transaction, array $state, Member $member): array
     {
@@ -327,6 +327,24 @@ class BrowserFlow
         $redirect = $response->getHeaderLine('Location');
         if ($response->getStatusCode() !== 302 || $redirect === '') {
             throw OAuthServerException::serverError('Authorization redirect is unavailable');
+        }
+        if (($state['parameters']['response_mode'] ?? 'query') === 'form_post') {
+            parse_str((string)parse_url($redirect, PHP_URL_QUERY), $query);
+            $fields = [];
+            foreach (['code', 'state'] as $name) {
+                if (isset($query[$name]) && is_string($query[$name])) {
+                    $fields[$name] = $query[$name];
+                }
+            }
+            if (!isset($fields['code'])) {
+                throw OAuthServerException::serverError('Authorization redirect is unavailable');
+            }
+            return [
+                'stage' => 'complete',
+                'redirect' => (string)$state['parameters']['redirect_uri'],
+                'method' => 'post',
+                'fields' => $fields
+            ];
         }
         return ['stage' => 'complete', 'redirect' => $redirect];
     }
