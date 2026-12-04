@@ -1,0 +1,31 @@
+[Unit]
+Description=Colibri Auth LDAP Server
+After=network-online.target nss-lookup.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=[[working-dir]]
+# Root-only file (chmod 600) with AUTH_HOST, AUTH_LDAP_APP=<application>,
+# AUTH_LDAP_LISTEN=tls://<address>:1636 and AUTH_LDAP_APP_TOKEN=<token>; optionally COLIBRI_MODE.
+EnvironmentFile=/etc/colibri/auth-ldap.env
+# systemd copies root-only certificate files into a private directory readable by User=.
+LoadCredential=ldap-cert:[[cert-path]]
+LoadCredential=ldap-key:[[key-path]]
+ExecStart=/bin/sh [[working-dir]]/bin/auth-ldap.sh ${AUTH_HOST} ${AUTH_LDAP_APP} listen=${AUTH_LDAP_LISTEN} cert=${CREDENTIALS_DIRECTORY}/ldap-cert key=${CREDENTIALS_DIRECTORY}/ldap-key foreground=true
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=colibri-auth-ldap
+User=www-data
+Group=www-data
+# Required only when listening on a port below 1024 (for example 636).
+#AmbientCapabilities=CAP_NET_BIND_SERVICE
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

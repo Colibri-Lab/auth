@@ -3,7 +3,7 @@
 set -eu
 
 if [ "$#" -lt 2 ]; then
-    printf '%s\n' 'Usage: sh bin/auth-ldap.sh <auth-host> <application> [listen=tcp://127.0.0.1:1389] [cert=/path/fullchain.pem] [key=/path/key.pem] [allow-insecure=true]' >&2
+    printf '%s\n' 'Usage: sh bin/auth-ldap.sh <auth-host> <application> [listen=tcp://127.0.0.1:1389] [cert=/path/fullchain.pem] [key=/path/key.pem] [allow-insecure=true] [foreground=true]' >&2
     exit 1
 fi
 

@@ -24,6 +24,8 @@ class LdapController extends WebController
 
     /**
      * Starts the LDAP worker from a CLI controller invocation.
+     * With foreground=true the listener runs in the current process until SIGTERM/SIGINT,
+     * so a service manager such as systemd can supervise and restart it.
      * @public
      * @param RequestCollection $get RequestCollection containing GET data
      * @param RequestCollection $post RequestCollection containing POST data
@@ -42,14 +44,20 @@ class LdapController extends WebController
         }
         unset($token);
         $worker = new LdapWorker(0, 0, 'auth-ldap-' . hash('sha256', $application));
-        $process = new Process($worker);
-        $process->Run((object)[
+        $params = (object)[
             'application' => $application,
             'listen' => (string)($get->{'listen'} ?? 'tcp://127.0.0.1:1389'),
             'cert' => (string)($get->{'cert'} ?? ''),
             'key' => (string)($get->{'key'} ?? ''),
             'allow-insecure' => $get->{'allow-insecure'} === 'true'
-        ]);
+        ];
+        if ($get->{'foreground'} === 'true') {
+            $worker->Prepare($worker->PrepareParams($params));
+            $worker->Run();
+            return $this->Finish(200, 'stopped', ['pid' => getmypid()]);
+        }
+        $process = new Process($worker);
+        $process->Run($params);
         return $this->Finish(200, 'started', ['pid' => $process->pid]);
     }
 

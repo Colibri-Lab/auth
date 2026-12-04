@@ -54,15 +54,41 @@ The application must already exist; an Auth hostname does not create it.
 
 ## Supervision
 
-The controller invocation exits after spawning the worker; the LDAP listener
-continues in the child process. Stop that PID with SIGTERM/SIGINT, not the shell
-script's PID. Do not start the action through HTTP. A foreground `Type=simple`
-systemd unit cannot supervise this launcher as if it were the listener itself.
-Configure supervision of the returned worker PID separately if required.
+By default the controller invocation exits after spawning the worker; the LDAP
+listener continues in a detached child process whose output is discarded. Stop
+that PID with SIGTERM/SIGINT, not the shell script's PID. Do not start the action
+through HTTP.
 
-The protected launcher environment supplies `AUTH_HOST`, `AUTH_LDAP_APP_TOKEN`
-and the booth's `COLIBRI_MODE` when needed. Without PCNTL, SIGTERM terminates
-the process directly instead of invoking the graceful shutdown handler.
+For a supervised service pass `foreground=true`: the controller action then runs
+the listener in its own process until SIGTERM/SIGINT, and its output goes to the
+supervisor. The installer places `auth-ldap-service.conf.template` in the booth's
+`bin/` directory. Install it as a systemd unit:
+
+```sh
+install -d -m 700 /etc/colibri
+install -m 600 /dev/null /etc/colibri/auth-ldap.env   # then fill it in
+sed -e "s|\[\[working-dir\]\]|$PWD|g" \
+    -e "s|\[\[cert-path\]\]|/etc/letsencrypt/live/<host>/fullchain.pem|" \
+    -e "s|\[\[key-path\]\]|/etc/letsencrypt/live/<host>/privkey.pem|" \
+    bin/auth-ldap-service.conf.template > /etc/systemd/system/colibri-auth-ldap.service
+systemctl daemon-reload && systemctl enable --now colibri-auth-ldap
+journalctl -u colibri-auth-ldap -f
+```
+
+`/etc/colibri/auth-ldap.env` (root-owned, mode 600) contains:
+
+```sh
+AUTH_HOST=auth.example.loc
+AUTH_LDAP_APP=tasks
+AUTH_LDAP_LISTEN=tls://0.0.0.0:1636
+AUTH_LDAP_APP_TOKEN=...
+```
+
+Add `COLIBRI_MODE` there when the booth needs it. systemd reads the file and the
+root-only TLS key as root and exposes the key to the `www-data` service only
+through `$CREDENTIALS_DIRECTORY`. After renewing certificates, restart the
+service. Without PCNTL, SIGTERM terminates the process directly instead of
+invoking the graceful shutdown handler.
 
 ## Directory and authentication
 

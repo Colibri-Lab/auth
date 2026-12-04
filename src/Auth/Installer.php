@@ -300,6 +300,7 @@ class Installer
         self::_copyOrSymlink($mode, $path . '/src/Auth/bin/', './bin/', 'auth-bundle.sh', 'auth-bundle.sh');
         self::_copyOrSymlink($mode, $path . '/src/Auth/bin/', './bin/', 'auth-bundle-all.sh', 'auth-bundle-all.sh');
         self::_copyOrSymlink($mode, $path . '/src/Auth/bin/', './bin/', 'auth-ldap.sh', 'auth-ldap.sh');
+        self::_copyOrSymlink($mode, $path . '/src/Auth/bin/', './bin/', 'auth-ldap-service.conf.template', 'auth-ldap-service.conf.template');
         self::_copyOrSymlink($mode, $path . '/src/Auth/bin/', './bin/', 'auth-security-tests.sh', 'auth-security-tests.sh');
         self::_copyOrSymlink($mode, $path . '/src/Auth/bin/', './bin/', 'auth-migrate-member-roles.sh', 'auth-migrate-member-roles.sh');
 
