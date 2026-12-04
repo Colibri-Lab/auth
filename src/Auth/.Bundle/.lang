@@ -1,0 +1,78 @@
+auth-oidc-rotate-secret:
+  ru: Создать или сменить секрет
+  en: Create or rotate secret
+  it: Crea o cambia il segreto
+  hy: Ստեղծել կամ փոխել գաղտնիքը
+  es: Crear o cambiar el secreto
+  kk: Құпияны жасау немесе өзгерту
+  uz: Sirni yaratish yoki almashtirish
+  cz: Vytvořit nebo změnit tajný klíč
+  de: Geheimnis erstellen oder ändern
+  tr: Gizli anahtar oluştur veya değiştir
+  zh: 创建或更换密钥
+  fa: ایجاد یا تغییر رمز
+auth-oidc-rotate-confirm:
+  ru: Старый секрет перестанет работать. Новый будет показан только один раз.
+  en: The previous secret will stop working. The new one will be shown only once.
+  it: Il vecchio segreto smetterà di funzionare. Il nuovo sarà mostrato una sola volta.
+  hy: Հին գաղտնիքը կդադարի գործել։ Նորը կցուցադրվի միայն մեկ անգամ։
+  es: El secreto anterior dejará de funcionar. El nuevo se mostrará una sola vez.
+  kk: Ескі құпия жұмысын тоқтатады. Жаңасы тек бір рет көрсетіледі.
+  uz: Eski sir ishlamaydi. Yangisi faqat bir marta ko‘rsatiladi.
+  cz: Původní klíč přestane fungovat. Nový se zobrazí pouze jednou.
+  de: Das bisherige Geheimnis funktioniert nicht mehr. Das neue wird nur einmal angezeigt.
+  tr: Eski gizli anahtar çalışmayı durdurur. Yenisi yalnızca bir kez gösterilir.
+  zh: 旧密钥将失效，新密钥只显示一次。
+  fa: رمز قبلی از کار می‌افتد. رمز جدید فقط یک بار نمایش داده می‌شود.
+auth-oidc-secret-title:
+  ru: Скопируйте секрет
+  en: Copy the secret
+  it: Copia il segreto
+  hy: Պատճենեք գաղտնիքը
+  es: Copie el secreto
+  kk: Құпияны көшіріңіз
+  uz: Sirni nusxalang
+  cz: Zkopírujte tajný klíč
+  de: Geheimnis kopieren
+  tr: Gizli anahtarı kopyalayın
+  zh: 复制密钥
+  fa: رمز را کپی کنید
+auth-oidc-secret-once:
+  ru: Этот секрет больше не будет показан.
+  en: This secret will not be shown again.
+  it: Questo segreto non verrà mostrato di nuovo.
+  hy: Այս գաղտնիքն այլևս չի ցուցադրվի։
+  es: Este secreto no se volverá a mostrar.
+  kk: Бұл құпия қайта көрсетілмейді.
+  uz: Bu sir boshqa ko‘rsatilmaydi.
+  cz: Tento klíč se již nezobrazí.
+  de: Dieses Geheimnis wird nicht erneut angezeigt.
+  tr: Bu gizli anahtar tekrar gösterilmeyecek.
+  zh: 此密钥不会再次显示。
+  fa: این رمز دوباره نمایش داده نخواهد شد.
+auth-oidc-select-client:
+  ru: Выберите одного клиента.
+  en: Select one client.
+  it: Seleziona un client.
+  hy: Ընտրեք մեկ հաճախորդ։
+  es: Seleccione un cliente.
+  kk: Бір клиентті таңдаңыз.
+  uz: Bitta mijozni tanlang.
+  cz: Vyberte jednoho klienta.
+  de: Wählen Sie einen Client aus.
+  tr: Bir istemci seçin.
+  zh: 请选择一个客户端。
+  fa: یک سرویس‌گیرنده انتخاب کنید.
+auth-oidc-secret-error:
+  ru: Не удалось создать секрет клиента.
+  en: Could not create the client secret.
+  it: Impossibile creare il segreto del client.
+  hy: Չհաջողվեց ստեղծել հաճախորդի գաղտնիքը։
+  es: No se pudo crear el secreto del cliente.
+  kk: Клиент құпиясын жасау мүмкін болмады.
+  uz: Mijoz sirini yaratib bo‘lmadi.
+  cz: Tajný klíč klienta se nepodařilo vytvořit.
+  de: Das Clientgeheimnis konnte nicht erstellt werden.
+  tr: İstemci gizli anahtarı oluşturulamadı.
+  zh: 无法创建客户端密钥。
+  fa: ایجاد رمز سرویس‌گیرنده ممکن نشد.

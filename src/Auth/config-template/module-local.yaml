@@ -1,8 +1,15 @@
 
 texts: include(auth-langtexts.yaml)
+routes: include(auth-routes.yaml)
 
 profile:
   application: auth-profile
+
+oidc:
+  issuer: ""
+  private-key: ""
+  encryption-key: ""
+  trusted-proxies: []
 
 fileserver-token:
   public: fa74b8e9cef9acf06153fafc3c799acd

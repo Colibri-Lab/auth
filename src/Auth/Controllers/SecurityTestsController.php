@@ -7,6 +7,7 @@ use Colibri\Exceptions\PermissionDeniedException;
 use Colibri\Web\Controller as WebController;
 use Colibri\Web\PayloadCopy;
 use Colibri\Web\RequestCollection;
+use App\Modules\Auth\Tests\Security\OidcRegression;
 use App\Modules\Auth\Tests\Security\Regression;
 
 /**
@@ -36,14 +37,20 @@ class SecurityTestsController extends WebController
             exit(2);
         }
 
-        require_once dirname(__DIR__, 3) . '/tests/security/Regression.php';
         try {
-            $suite = new Regression('https://' . App::$request->host);
+            if (getenv('AUTH_SECURITY_TESTS_OIDC_ONLY') === '1') {
+                require_once dirname(__DIR__, 3) . '/tests/security/OidcRegression.php';
+                $suite = new OidcRegression();
+            } else {
+                require_once dirname(__DIR__, 3) . '/tests/security/Regression.php';
+                $suite = new Regression('https://' . App::$request->host);
+            }
             $report = $suite->Run();
             fwrite(STDOUT, json_encode($report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
             exit($report['failed'] === 0 ? 0 : 1);
         } catch (\Throwable $exception) {
-            fwrite(STDERR, 'Security suite infrastructure/cleanup error: ' . get_class($exception) . "\n");
+            fwrite(STDERR, 'Security suite infrastructure/cleanup error: ' . get_class($exception)
+                . ' at ' . basename($exception->getFile()) . ':' . $exception->getLine() . "\n");
             exit(2);
         }
     }

@@ -235,3 +235,68 @@ auth-loginform-login-validation1:
   tr: Lütfen kullanıcı adınızı girin
   zh: 请输入您的登录名
   fa: لطفا نام کاربری خود را وارد کنید
+auth-loginform-oidc-code-validation:
+  ru: Введите код из 6 цифр.
+  en: Enter the 6-digit code.
+  it: Inserisci il codice di 6 cifre.
+  hy: Մուտքագրեք 6 թվանշանանոց կոդը։
+  es: Introduce el código de 6 dígitos.
+  kk: 6 таңбалы кодты енгізіңіз.
+  uz: 6 xonali kodni kiriting.
+  cz: Zadejte šestimístný kód.
+  de: Geben Sie den sechsstelligen Code ein.
+  tr: 6 haneli kodu girin.
+  zh: 请输入六位验证码。
+  fa: کد ۶ رقمی را وارد کنید.
+auth-loginform-oidc-invalid:
+  ru: Неверный логин, пароль или код подтверждения.
+  en: Invalid login, password or confirmation code.
+  it: Nome utente, password o codice di conferma non validi.
+  hy: Մուտքանունը, գաղտնաբառը կամ հաստատման կոդը սխալ է։
+  es: Usuario, contraseña o código de confirmación incorrectos.
+  kk: Логин, құпия сөз немесе растау коды қате.
+  uz: Login, parol yoki tasdiqlash kodi noto‘g‘ri.
+  cz: Nesprávné přihlašovací jméno, heslo nebo ověřovací kód.
+  de: Benutzername, Passwort oder Bestätigungscode ist ungültig.
+  tr: Kullanıcı adı, şifre veya onay kodu geçersiz.
+  zh: 登录名、密码或验证码错误。
+  fa: نام کاربری، رمز عبور یا کد تایید نادرست است.
+auth-loginform-oidc-restart:
+  ru: Сеанс авторизации недействителен. Начните вход в приложении заново.
+  en: The authorization session is invalid. Start signing in again from the application.
+  it: La sessione di autorizzazione non è valida. Ripeti l'accesso dall'applicazione.
+  hy: Լիազորման աշխատաշրջանն անվավեր է։ Կրկին սկսեք մուտքը հավելվածից։
+  es: La sesión de autorización no es válida. Vuelve a iniciar sesión desde la aplicación.
+  kk: Авторизация сеансы жарамсыз. Қолданбадан кіруді қайта бастаңыз.
+  uz: Ruxsat berish seansi yaroqsiz. Ilovadan kirishni qayta boshlang.
+  cz: Relace autorizace je neplatná. Zahajte přihlášení z aplikace znovu.
+  de: Die Autorisierungssitzung ist ungültig. Starten Sie die Anmeldung in der Anwendung erneut.
+  tr: Yetkilendirme oturumu geçersiz. Uygulamadan tekrar giriş yapın.
+  zh: 授权会话无效。请从应用重新开始登录。
+  fa: نشست مجوز نامعتبر است. ورود را دوباره از برنامه آغاز کنید.
+auth-loginform-oidc-rate-limit:
+  ru: Слишком много попыток. Подождите и начните вход заново.
+  en: Too many attempts. Wait and start signing in again.
+  it: Troppi tentativi. Attendi e riprova ad accedere.
+  hy: Չափազանց շատ փորձեր։ Սպասեք և կրկին սկսեք մուտքը։
+  es: Demasiados intentos. Espera y vuelve a iniciar sesión.
+  kk: Әрекет саны тым көп. Күтіп, кіруді қайта бастаңыз.
+  uz: Urinishlar juda ko‘p. Kuting va kirishni qayta boshlang.
+  cz: Příliš mnoho pokusů. Počkejte a zahajte přihlášení znovu.
+  de: Zu viele Versuche. Warten Sie und starten Sie die Anmeldung erneut.
+  tr: Çok fazla deneme. Bekleyin ve tekrar giriş yapın.
+  zh: 尝试次数过多。请稍后重新登录。
+  fa: تعداد تلاش‌ها بیش از حد است. صبر کنید و دوباره وارد شوید.
+auth-loginform-oidc-unavailable:
+  ru: Служба авторизации недоступна. Повторите попытку позже.
+  en: The authorization service is unavailable. Try again later.
+  it: Il servizio di autorizzazione non è disponibile. Riprova più tardi.
+  hy: Լիազորման ծառայությունն անհասանելի է։ Ավելի ուշ կրկին փորձեք։
+  es: El servicio de autorización no está disponible. Inténtalo más tarde.
+  kk: Авторизация қызметі қолжетімсіз. Кейінірек қайталап көріңіз.
+  uz: Ruxsat berish xizmati mavjud emas. Keyinroq qayta urinib ko‘ring.
+  cz: Autorizační služba není dostupná. Zkuste to později.
+  de: Der Autorisierungsdienst ist nicht verfügbar. Versuchen Sie es später erneut.
+  tr: Yetkilendirme hizmeti kullanılamıyor. Daha sonra tekrar deneyin.
+  zh: 授权服务不可用，请稍后重试。
+  fa: سرویس مجوز در دسترس نیست. بعداً دوباره تلاش کنید.

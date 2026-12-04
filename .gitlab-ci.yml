@@ -118,7 +118,7 @@ deploy-private:
   - |
     ssh gitlab-runner@10.10.10.8 "
       sudo sed -i 's/auth\.colibrilab\.pro/auth.atg.loc/g' /var/www/auth/config/hosts.yaml
-      sudo sed -i 's/test\.colibrilab\.pro/atg.loc/g' /var/www/auth/config/auth.yaml
+      sudo sed -i -e 's/test\.colibrilab\.pro/atg.loc/g' -e 's/profile\.auth\.colibrilab\.pro/profile.auth.atg.loc/g' /var/www/auth/config/auth.yaml
     "
   needs:
     - job: build-private

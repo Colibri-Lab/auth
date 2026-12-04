@@ -66,6 +66,38 @@ without redaction.
 
 ## Coverage
 
+### OAuth / OpenID Connect suite
+
+Run against a dedicated configured OAuth deployment using its Auth CLI host:
+
+```sh
+AUTH_SECURITY_TESTS=1 AUTH_SECURITY_TESTS_OIDC_ONLY=1 \
+  sh bin/auth-security-tests.sh <auth-cli-host>
+```
+
+The HTTPS target is `oidc.issuer`, not the CLI host. This suite exercises client
+registration guards, generic lookup confidentiality, discovery/JWKS, exact
+redirects, password login, S256 PKCE, signed token claims, Basic/body client
+authentication, TOTP replay protection, concurrent code exchange and live
+account/application/client revocation. Fixtures are deleted in `finally`.
+
+Optional checks:
+
+- `AUTH_SECURITY_TESTS_OIDC_SLOW=1` waits for actual authorization-code expiry.
+- `AUTH_SECURITY_TESTS_OIDC_EXPECT_MAIL_DISABLED=1` requires disabled Tools SMTP
+  and checks that email-MFA fails closed.
+- `AUTH_SECURITY_TESTS_OIDC_EMAIL_MAILBOX=<private-path>` enables email and
+  combined TOTP/email checks. Use an isolated TLS SMTP sink which synchronously
+  appends `<recipient><TAB><six-digit-code>` lines to that file. The suite creates
+  a temporary `confirmation_login_<locale>` notice and refuses to replace an
+  existing notice. Never use real recipients or production SMTP credentials.
+- `AUTH_SECURITY_TESTS_OIDC_CA=<CA-file>` trusts a dedicated test certificate.
+- `AUTH_SECURITY_TESTS_OIDC_LOOPBACK_PORT=<port>` connects the issuer's port 443
+  to loopback at that port while preserving hostname/TLS verification.
+
+These are provider regression tests, not proof of a completed GitLab deployment.
+See [OIDC deployment and GitLab setup](../../docs/OIDC.md).
+
 The 48 assertions cover:
 
 - Argon2id for new passwords, read-only legacy verification, gradual migration

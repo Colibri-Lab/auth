@@ -283,6 +283,7 @@ class Installer
         self::_copyOrSymlink($mode, $configPath, $configDir, 'module-' . $mode . '.yaml', 'auth.yaml');
         self::_copyOrSymlink($mode, $configPath, $configDir, 'auth-storages.yaml', 'auth-storages.yaml');
         self::_copyOrSymlink($mode, $configPath, $configDir, 'auth-langtexts.yaml', 'auth-langtexts.yaml');
+        self::_copyOrSymlink($mode, $configPath, $configDir, 'auth-routes.yaml', 'auth-routes.yaml');
 
         print_r('Встраиваем модуль' . "\n");
         self::_injectIntoModuleConfig($configDir . 'modules.yaml');

@@ -2,9 +2,16 @@
 lang-cookie-domain: test.colibrilab.pro
   
 texts: include(auth-langtexts.yaml)
+routes: include(auth-routes.yaml)
 
 profile:
   application: auth-profile
+
+oidc:
+  issuer: ""
+  private-key: ""
+  encryption-key: ""
+  trusted-proxies: []
 
 fileserver-token:
   public: 7ff14232c598f39ba49263413f210d2b

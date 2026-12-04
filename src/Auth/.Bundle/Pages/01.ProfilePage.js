@@ -23,6 +23,14 @@ App.Modules.Auth.Pages.ProfilePage = class extends Colibri.UI.FlexBox {
 	_profile = null;
 
 	/**
+	 * Whether the page is displaying a fresh OAuth authentication.
+	 * @var {Boolean}
+	 * @private
+	 * @ignore
+	 */
+	_oidc = false;
+
+	/**
 	 * @constructor
 	 * @param {string} name name of component
 	 * @param {Element|Colibri.UI.component} container container of component
@@ -34,6 +42,11 @@ App.Modules.Auth.Pages.ProfilePage = class extends Colibri.UI.FlexBox {
 		this._signIn = this.Children('content/sign-in');
 		this._profile = this.Children('content/profile');
 
+		const transaction = new URLSearchParams(location.search).get('oidc');
+		this._oidc = /^[a-f0-9]{48}$/.test(transaction || '');
+		if (this._oidc) {
+			this._signIn.shown = true;
+		}
 		this.binding = 'app.auth.session';
 	}
 
@@ -45,6 +58,11 @@ App.Modules.Auth.Pages.ProfilePage = class extends Colibri.UI.FlexBox {
 	 * @protected
 	 */
 	__renderBoundedValues(data, path) {
+		if (this._oidc) {
+			this._signIn.shown = true;
+			this._profile.shown = false;
+			return;
+		}
 		if (!data || typeof data !== 'object') {
 			return;
 		}

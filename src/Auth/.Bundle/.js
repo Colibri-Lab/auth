@@ -334,6 +334,28 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
     }
 
     /**
+     * Replaces an OAuth client's secret.
+     * @public
+     * @async
+     * @param {Number} id Client registration ID.
+     * @returns {Promise<Object>} The one-time client credentials.
+     */
+    RotateSecret(id) {
+        return this.Call('OidcAdmin', 'RotateSecret', {id: id});
+    }
+
+    /**
+     * Advances an OAuth browser authentication challenge.
+     * @public
+     * @async
+     * @param {Object} params Transaction and current credentials.
+     * @returns {Promise<Object>} The next challenge or client redirect.
+     */
+    Authenticate(params) {
+        return this.Call('Oidc', 'Authenticate', params, {'Colibri-Language': this.useLanguage});
+    }
+
+    /**
      * Gets additional methods for data pages
      * @param {App.Modules.Sites.DataPage} dataPage - the data page
      * @param {object} storage - the storage object
@@ -348,6 +370,12 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
                     contextmenu: [
                         { name: 'create-autologin', title: 'Создать Автовход', icon: Colibri.UI.MeasureIcon },
                         { name: 'change-password', title: 'Изменить пароль', icon: Colibri.UI.ChangePassIcon },
+                    ]
+                });
+            } else if (storage.name === 'oidc_clients') {
+                resolve({
+                    contextmenu: [
+                        { name: 'rotate-oidc-secret', title: '#{auth-oidc-rotate-secret}', icon: Colibri.UI.ChangePassIcon }
                     ]
                 });
             } else {
@@ -369,7 +397,27 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
     DataPageAdditionalExecuteMethod(command, storage, data) {
         return new Promise((resolve, reject) => {
             try {
-                if (command.name === 'create-autologin') {
+                if (command.name === 'rotate-oidc-secret') {
+                    if (!data || Array.isArray(data)) {
+                        App.Notices.Add(new Colibri.UI.Notice('#{auth-oidc-select-client}', Colibri.UI.Notice.Error));
+                        resolve({reload: false});
+                        return;
+                    }
+                    App.Confirm.Show(
+                        '#{auth-oidc-rotate-secret}',
+                        '#{auth-oidc-rotate-confirm}',
+                        '#{auth-oidc-rotate-secret}'
+                    ).then(() => this.RotateSecret(data.id)).then(response => {
+                        const secret = String(response.result.client_secret).encodeHTML();
+                        App.Alert.Show('#{auth-oidc-secret-title}', '#{auth-oidc-secret-once}<br>' + secret);
+                        resolve();
+                    }).catch(error => {
+                        if (error) {
+                            App.Notices.Add(new Colibri.UI.Notice('#{auth-oidc-secret-error}', Colibri.UI.Notice.Error));
+                        }
+                        resolve({reload: false});
+                    });
+                } else if (command.name === 'create-autologin') {
 
                     App.Prompt.Show('Создание ссылки для автологина', {
                         domain: {

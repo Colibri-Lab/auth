@@ -4432,4 +4432,174 @@ devices:
       - rawid
       type: NORMAL
       method: BTREE
+oidc_clients:
+  desc:
+    ru: Клиенты OpenID Connect
+    en: OpenID Connect clients
+    it: Client OpenID Connect
+    hy: OpenID Connect հաճախորդներ
+    es: Clientes OpenID Connect
+    kk: OpenID Connect клиенттері
+    uz: OpenID Connect mijozlari
+    cz: Klienti OpenID Connect
+    de: OpenID-Connect-Clients
+    tr: OpenID Connect istemcileri
+    zh: OpenID Connect 客户端
+    fa: سرویس‌گیرنده‌های OpenID Connect
+  access-point: auth
+  models:
+    table: Models\OidcClients
+    row: Models\OidcClient
+  params:
+    visible: true
+    maybepublished: false
+    softdeletes: false
+  module: Auth
+  fields:
+    name:
+      desc:
+        ru: Название клиента
+        en: Client name
+        it: Nome del client
+        hy: Հաճախորդի անուն
+        es: Nombre del cliente
+        kk: Клиент атауы
+        uz: Mijoz nomi
+        cz: Název klienta
+        de: Clientname
+        tr: İstemci adı
+        zh: 客户端名称
+        fa: نام سرویس‌گیرنده
+      type: varchar
+      length: "255"
+      component: Colibri.UI.Forms.Text
+      class: string
+      params:
+        required: true
+        list: true
+    client_id:
+      desc:
+        ru: Идентификатор клиента
+        en: Client ID
+        it: ID client
+        hy: Հաճախորդի ID
+        es: ID del cliente
+        kk: Клиент идентификаторы
+        uz: Mijoz identifikatori
+        cz: ID klienta
+        de: Client-ID
+        tr: İstemci kimliği
+        zh: 客户端 ID
+        fa: شناسه سرویس‌گیرنده
+      type: varchar
+      length: "64"
+      component: Colibri.UI.Forms.Text
+      class: string
+      params:
+        readonly: true
+        list: true
+    application:
+      desc:
+        ru: Приложение Auth
+        en: Auth application
+        it: Applicazione Auth
+        hy: Auth հավելված
+        es: Aplicación Auth
+        kk: Auth қолданбасы
+        uz: Auth ilovasi
+        cz: Aplikace Auth
+        de: Auth-Anwendung
+        tr: Auth uygulaması
+        zh: Auth 应用
+        fa: برنامه Auth
+      type: bigint
+      component: Colibri.UI.Forms.Select
+      class: Application
+      lookup:
+        storage:
+          module: Auth
+          name: applications
+          select: key
+          title: key
+          value: id
+          controller:
+            module: Manage
+            class: Lookup
+            method: Get
+      selector:
+        title: key
+        value: id
+      params:
+        required: true
+        list: true
+    redirect_uri:
+      desc:
+        ru: URI перенаправления
+        en: Redirect URI
+        it: URI di reindirizzamento
+        hy: Վերահղման URI
+        es: URI de redirección
+        kk: Қайта бағыттау URI
+        uz: Yo‘naltirish URI
+        cz: URI přesměrování
+        de: Weiterleitungs-URI
+        tr: Yönlendirme URI'si
+        zh: 重定向 URI
+        fa: نشانی بازگشت
+      type: varchar
+      length: "2048"
+      component: Colibri.UI.Forms.Text
+      class: string
+      params:
+        required: true
+        list: true
+    secret_hash:
+      desc:
+        ru: Хеш секрета клиента
+        en: Client secret hash
+        it: Hash del segreto del client
+        hy: Հաճախորդի գաղտնիքի հեշ
+        es: Hash del secreto del cliente
+        kk: Клиент құпиясының хеші
+        uz: Mijoz siri xeshi
+        cz: Hash tajného klíče klienta
+        de: Hash des Clientgeheimnisses
+        tr: İstemci sırrının özeti
+        zh: 客户端密钥哈希
+        fa: هش رمز سرویس‌گیرنده
+      type: varchar
+      length: "255"
+      component: Colibri.UI.Forms.HiddenField
+      class: string
+      params:
+        readonly: true
+        hidden: true
+        list: false
+    enabled:
+      desc:
+        ru: Включён
+        en: Enabled
+        it: Abilitato
+        hy: Միացված է
+        es: Activado
+        kk: Қосылған
+        uz: Yoqilgan
+        cz: Povoleno
+        de: Aktiviert
+        tr: Etkin
+        zh: 已启用
+        fa: فعال
+      type: bool
+      component: Colibri.UI.Forms.Checkbox
+      class: bool
+      default: false
+      params:
+        list: true
+  indices:
+    oidc_clients_client_id_idx:
+      fields:
+      - client_id
+      type: UNIQUE
+      method: BTREE
+      name: oidc_clients_client_id_idx
 ...

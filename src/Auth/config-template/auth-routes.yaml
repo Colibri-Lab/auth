@@ -1,0 +1,5 @@
+'/.well-known/openid-configuration': '/modules/auth/oidc/discovery.json'
+'/oauth/authorize': '/modules/auth/oidc/authorize.json'
+'/oauth/token': '/modules/auth/oidc/token.json'
+'/oauth/userinfo': '/modules/auth/oidc/user-info.json'
+'/oauth/jwks': '/modules/auth/oidc/jwks.json'
