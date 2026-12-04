@@ -420,7 +420,12 @@ class OidcRegression
 
         $invalid = $this->_authorize(['response_mode' => 'fragment']);
         $this->_check('unsupported-response-mode-rejected', $invalid['status'] >= 400 && $invalid['status'] < 500);
-        $flow = $this->_start(['scope' => 'openid profile email groups', 'response_mode' => 'form_post']);
+        $flow = $this->_start([
+            'scope' => 'openid profile email groups',
+            'response_mode' => 'form_post',
+            'x-client-SKU' => 'ID_NET10_0',
+            'x-client-ver' => '8.19.2.0'
+        ]);
         $login = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
         $fields = $login['body']['fields'] ?? [];
         $this->_require('form-post-response', $login['status'] === 200

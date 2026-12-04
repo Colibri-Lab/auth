@@ -248,7 +248,7 @@ class OidcController extends WebController
         foreach (explode('&', $data) as $pair) {
             $parts = explode('=', $pair, 2);
             $name = urldecode($parts[0]);
-            if ($name === '' || !preg_match('/\A[A-Za-z0-9_]+\z/D', $name) || array_key_exists($name, $result)) {
+            if ($name === '' || !preg_match('/\A[A-Za-z0-9_.-]+\z/D', $name) || array_key_exists($name, $result)) {
                 throw OAuthServerException::invalidRequest('request');
             }
             $result[$name] = urldecode($parts[1] ?? '');
