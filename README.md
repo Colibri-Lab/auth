@@ -20,6 +20,29 @@ No bulk password migration or client API change is required.
 
 # миграция
 
+## Shared role storage
+
+Roles live in the shared `roles` storage instead of each application's
+`params.roles`. A role has a globally unique `name`, `desc`, `priority` (lower
+is more privileged) and `applications`: the list of applications it is available
+in. An empty list makes the role available in every application, so a new
+application gets those common roles without copying them.
+
+Existing databases are converted by the standard storage migration
+(`php index.php <manage-host> / command=migrate`, run automatically in dev mode):
+`Roles::DataMigrate()` merges every legacy `params.roles` entry by name, keeps the
+first description and the lowest priority, binds the role to the applications
+that declared it (or to none, meaning all applications, when every application
+declared it) and then removes `params.roles` from applications. Back up the
+database first and invalidate the storages cache keys after deploying the new
+`auth-storages.yaml`. When an empty database is seeded, `admin` (priority 0) and
+`user` (priority 100) are created for all applications.
+
+An application's `defaultrole` must be one of the roles available in it: the
+editor lists only those roles, and saving an application whose parameters set an
+unavailable default role is rejected. Bind the role to a new application before
+selecting it as that application's default.
+
 ## Migrating member roles
 
 Existing databases need a staged migration during a maintenance window. Stop web

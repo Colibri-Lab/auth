@@ -99,7 +99,8 @@ For `tasks`, the base DN is `dc=tasks`. Users live at
 - Users expose `objectClass`, `uid`, `cn`, `sn`, `givenName`, `displayName`,
   `mail`, `telephoneNumber`, `entryUUID` and `memberOf`. `uid` includes the token
   and login when present. `entryUUID` formats the stable token as a UUID.
-- Groups come from the application's `params.roles`: `groupOfNames` with
+- Groups come from the shared `roles` storage entries available in the
+  application: `groupOfNames` with
   `cn`, `description` and `member` user DNs. Empty groups contain the non-account
   placeholder `cn=empty,dc=tasks`, since `groupOfNames.member` is required.
 - Bind accepts a canonical user DN or bare login/email/phone and calls

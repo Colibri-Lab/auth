@@ -8,7 +8,10 @@ use Colibri\Data\Storages\Fields\DateTimeField;
 use Colibri\Data\Storages\Fields\ObjectField;
 # endregion Uses;
 use Colibri\App;
+use Colibri\Data\NoSqlClient\ICommandResult;
+use Colibri\Data\SqlClient\QueryInfo;
 use Colibri\Data\Storages\Models\DataRow as BaseModelDataRow;
+use Colibri\Exceptions\BadRequestException;
 
 /**
  * Представление строки в таблице в хранилище Приложения
@@ -66,34 +69,58 @@ class Application extends BaseModelDataRow
         unset($arr['datecreated']);
         unset($arr['datemodified']);
         unset($arr['params']['domains']);
-        unset($arr['params']['roles']);
         return $arr;
     }
 
-    public function CheckRole(string $role)
+    /**
+     * Saves the application, requiring its default role to be available in it when the parameters change.
+     * @public
+     * @param bool $performValidationBeforeSave Whether to validate the row.
+     * @return QueryInfo|ICommandResult|bool Persistence result.
+     * @throws BadRequestException If the default role is not available in the application.
+     */
+    public function Save(bool $performValidationBeforeSave = false): QueryInfo|ICommandResult|bool
     {
-        foreach ($this->params->roles as $r) {
-            if ($r->name === $role) {
-                return true;
+        if (!$this->id || $this->IsPropertyChanged('params')) {
+            $defaultRole = trim((string)($this->params?->defaultrole ?? ''));
+            if ($defaultRole !== '' && !$this->CheckRole($defaultRole)) {
+                throw new BadRequestException('The default role "' . $defaultRole . '" is not available in this application', 400);
             }
         }
-        return false;
+        return parent::Save($performValidationBeforeSave);
     }
 
     /**
-     * Finds a configured role by name.
+     * Loads the shared roles available in this application.
      * @public
-     * @param string $name Application role name.
-     * @return ObjectField|null Matching role.
+     * @return Role[] Roles ordered by priority, the highest priority first.
      */
-    public function GetRole(string $name): ?ObjectField
+    public function GetRoles(): array
     {
-        foreach ($this->params->roles as $role) {
-            if ($role->name === $name) {
-                return $role;
-            }
-        }
-        return null;
+        return Roles::LoadForApplication($this);
+    }
+
+    /**
+     * Checks whether a role is available in this application.
+     * @public
+     * @param string $role Role name.
+     * @return bool Whether the role exists and applies to this application.
+     */
+    public function CheckRole(string $role): bool
+    {
+        return $this->GetRole($role) !== null;
+    }
+
+    /**
+     * Finds a role available in this application by name.
+     * @public
+     * @param string $name Role name.
+     * @return Role|null Matching role.
+     */
+    public function GetRole(string $name): ?Role
+    {
+        $role = Roles::LoadByName($name);
+        return $role && $role->IsAvailableIn($this) ? $role : null;
     }
 
     public function GetLink(): string

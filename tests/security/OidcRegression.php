@@ -29,6 +29,8 @@ use Firebase\JWT\JWT;
 use Laminas\Diactoros\ServerRequest;
 use RuntimeException;
 
+require_once __DIR__ . '/RoleFixtures.php';
+
 /**
  * Exercises OAuth and OpenID Connect through an isolated HTTPS deployment.
  * @class
@@ -166,12 +168,21 @@ class OidcRegression
     private ?Application $_foreign = null;
 
     /**
+     * Temporary shared role bindings for the fixture applications.
+     * @var RoleFixtures
+     * @private
+     * @ignore
+     */
+    private RoleFixtures $_roleFixtures;
+
+    /**
      * Creates a suite with random fixture credentials.
      * @public
      */
     public function __construct()
     {
         $this->_runId = 'oidc-test-' . bin2hex(random_bytes(12));
+        $this->_roleFixtures = new RoleFixtures();
         $this->_password = 'Aa9!-' . bin2hex(random_bytes(20));
         $this->_issuer = $this->_applicationOrigin($this->_runId);
         $this->_foreignIssuer = $this->_applicationOrigin($this->_runId . '-foreign');
@@ -273,7 +284,6 @@ class OidcRegression
             'livetime' => 3600,
             'multilogin' => true,
             'defaultrole' => 'user',
-            'roles' => [['name' => 'user', 'desc' => 'Fixture user', 'priority' => 1]],
             'domains' => [['pattern' => parse_url($this->_issuer, PHP_URL_HOST)]]
         ];
         $this->_application->native = true;
@@ -287,6 +297,8 @@ class OidcRegression
         $this->_foreign->native = false;
         $this->_foreign->oauth = true;
         $this->_save($this->_foreign);
+        $this->_roleFixtures->Bind($this->_application, 'user', 'Fixture user', 1);
+        $this->_roleFixtures->Bind($this->_foreign, 'user', 'Fixture user', 1);
 
         $email = $this->_runId . '@example.invalid';
         $this->_member = Members::Register($email, $email, '+997' . random_int(1000000000, 9999999999), $this->_password);
@@ -1119,6 +1131,7 @@ class OidcRegression
      */
     private function _cleanup(): void
     {
+        $this->_roleFixtures->Restore();
         if ($this->_member && $this->_member->token) {
             foreach (Sessions::LoadByMember($this->_member->token) ?? [] as $session) {
                 $session->Delete();

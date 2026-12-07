@@ -18,6 +18,7 @@ use Colibri\Events\EventsContainer;
 use Colibri\App;
 use Colibri\Utils\Logs\Logger;
 use App\Modules\Auth\Models\Applications;
+use App\Modules\Auth\Models\Roles;
 use App\Modules\Auth\Models\Application;
 use App\Modules\Auth\Controllers\SessionController;
 use App\Modules\Auth\Controllers\MemberController;
@@ -312,6 +313,26 @@ class Module extends BaseModule
         
         $logger->info('Starting update seeds for Auth');
         
+        $logger->info('Roles');
+        $existing = Roles::LoadAll(1, 1);
+        $seeds = [];
+        if (!$existing || $existing->Count() === 0) {
+            $seeds = [
+                ['name' => 'admin', 'desc' => 'Administrator', 'priority' => 0],
+                ['name' => 'user', 'desc' => 'User', 'priority' => 100],
+            ];
+        }
+        foreach ($seeds as $data) {
+            $role = Roles::LoadEmpty();
+            $role->name = $data['name'];
+            $role->desc = $data['desc'];
+            $role->priority = $data['priority'];
+            $role->applications = [];
+            if (($result = $role->Save(true)) !== true) {
+                $logger->error('Role ' . $data['name'] . ' was not seeded: ' . ($result->error ?? ''));
+            }
+        }
+
         $logger->info('Applications');
         $applications = Applications::LoadAll();
         if(!$applications->Count()) {
@@ -319,7 +340,7 @@ class Module extends BaseModule
             $app = Applications::LoadEmpty();
             $app->key = $name;
             $app->token = md5($name);
-            $app->params = json_decode('{"roles": [{"desc": "Administrator","name": "admin"},{"desc": "User","name": "user"}],"design": {"images": [{"key": "","image": ""}]},"domains": [{"pattern": "*"}],"proxies": {"email": "","phone": ""},"livetime": "3600","autologin": true,"allowed_ip": "127.0.0.1","allowrenew": true,"multilogin": true,"askforemail": true,"askforphone": true,"defaultrole": "user","enable_invitations": true,"enable_contactsearch": true,"enable_device_authentification": true,"enable_two_factor_authentication": true,"enable_two_factor_authentification_applications": true}');
+            $app->params = json_decode('{"design": {"images": [{"key": "","image": ""}]},"domains": [{"pattern": "*"}],"proxies": {"email": "","phone": ""},"livetime": "3600","autologin": true,"allowed_ip": "127.0.0.1","allowrenew": true,"multilogin": true,"askforemail": true,"askforphone": true,"defaultrole": "user","enable_invitations": true,"enable_contactsearch": true,"enable_device_authentification": true,"enable_two_factor_authentication": true,"enable_two_factor_authentification_applications": true}');
             $app->Save(true);
         }
 
@@ -329,9 +350,10 @@ class Module extends BaseModule
             $app = Applications::LoadEmpty();
             $app->key = $profileKey;
             $app->token = md5($profileKey);
-            $app->params = json_decode('{"roles": [{"desc": "Administrator","name": "admin"},{"desc": "User","name": "user"}],"design": {"images": [{"key": "","image": ""}]},"domains": [{"pattern": "*"}],"proxies": {"email": "","phone": ""},"livetime": "3600","autologin": true,"allowed_ip": "127.0.0.1","allowrenew": true,"multilogin": true,"askforemail": true,"askforphone": true,"defaultrole": "user","enable_invitations": true,"enable_contactsearch": true,"enable_device_authentification": true,"enable_two_factor_authentication": true,"enable_two_factor_authentification_applications": true}');
+            $app->params = json_decode('{"design": {"images": [{"key": "","image": ""}]},"domains": [{"pattern": "*"}],"proxies": {"email": "","phone": ""},"livetime": "3600","autologin": true,"allowed_ip": "127.0.0.1","allowrenew": true,"multilogin": true,"askforemail": true,"askforphone": true,"defaultrole": "user","enable_invitations": true,"enable_contactsearch": true,"enable_device_authentification": true,"enable_two_factor_authentication": true,"enable_two_factor_authentification_applications": true}');
             $app->Save(true);
         }
+
 
     }
 

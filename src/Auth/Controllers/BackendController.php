@@ -130,7 +130,8 @@ class BackendController extends WebController
 
 
     /**
-     * Returns roles configured in all applications as Select lookup options
+     * Returns shared roles as Select lookup options. When the lookup passes an application key in `param`,
+     * only roles available in that application are returned; a key of an unsaved application yields the roles shared by all applications.
      * @public
      * @param RequestCollection $get RequestCollection containing GET data
      * @param RequestCollection $post RequestCollection containing POST data
@@ -146,8 +147,22 @@ class BackendController extends WebController
         }
 
         $term = mb_strtolower(trim((string)$post->{'term'}));
+        $applicationKey = $post->{'param'};
+        $roles = Applications::LoadRoles();
+        if (is_string($applicationKey) && trim($applicationKey) !== '') {
+            $application = Applications::LoadByKey(trim($applicationKey));
+            if (!$application) {
+                $application = Applications::LoadEmpty();
+            }
+            $available = [];
+            foreach ($application->GetRoles() as $role) {
+                $available[(string)$role->name] = true;
+            }
+            $roles = array_intersect_key($roles, $available);
+        }
+
         $result = [];
-        foreach (Applications::LoadRoles() as $role) {
+        foreach ($roles as $role) {
             $title = $role['name'] . ($role['desc'] !== '' ? ' — ' . $role['desc'] : '')
                 . ' (' . implode(', ', array_unique($role['applications'])) . ')';
             if ($term !== '' && !str_contains(mb_strtolower($title), $term)) {

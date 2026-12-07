@@ -128,7 +128,7 @@ class Directory
             yield ['dn' => 'ou=' . $unit . ',' . $base, 'attributes' => ['objectclass' => ['top', 'organizationalUnit'], 'ou' => [$unit]]];
         }
         $groups = [];
-        foreach ($application->params->roles ?? [] as $role) {
+        foreach ($application->GetRoles() as $role) {
             $name = (string)$role->name;
             if ($name !== '') {
                 $groups[$name] = ['description' => (string)$role->desc, 'members' => []];

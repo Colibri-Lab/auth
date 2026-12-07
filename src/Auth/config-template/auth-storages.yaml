@@ -706,252 +706,6 @@ applications:
             tr: ""
             zh: ""
             fa: ""
-        roles:
-          desc:
-            ru: Роли
-            en: Roles
-            it: Ruoli
-            hy: Դերեր
-          note:
-            ru: Роли, которые могут исполнять пользователи. Реальная обработка ролей
-              происходит на клиенте
-            en: Roles that users can perform. The actual role processing happens on
-              the client
-            it: Ruoli che gli utenti possono eseguire. L&#39;effettiva elaborazione
-              del ruolo avviene sul client
-            hy: 'Դերեր, որոնք օգտվողները կարող են կատարել: Իրական դերերի մշակումը
-              կատարվում է հաճախորդի վրա'
-          type: json
-          component: Colibri.UI.Forms.Array
-          class: ArrayField
-          default: json_array()
-          attrs: []
-          params:
-            required: false
-            enabled: true
-            canbeempty: true
-            readonly: false
-            searchable: false
-            list: true
-            template: false
-            multiple: false
-            greed: ""
-            viewer: Colibri.UI.ArrayViewer
-            vertical: false
-            visual: false
-            code: 0
-            mask: ""
-            fieldgenerator: ""
-            generator: ""
-            noteClass: ""
-            simplearraywidth: ""
-            simplearrayheight: ""
-            addlink:
-              ru: ""
-              en: ""
-              it: ""
-              hy: ""
-            removelink: true
-            updownlink: true
-            hasscroll: true
-            initempty: true
-            displayed_columns: ""
-            maxadd: ""
-            title: ""
-            removedesc: true
-            allow: ""
-            size: ""
-            validate:
-            - message:
-                ru: ""
-                en: ""
-                it: ""
-                hy: ""
-              method: (field, validator) => { return true; /* false */ }
-            valuegenerator: ""
-            onchangehandler: ""
-          fields:
-            priority:
-              desc:
-                ru: Приоритет
-                en: Priority
-                it: ""
-                hy: ""
-                es: ""
-                kk: ""
-                uz: ""
-                cz: ""
-                de: ""
-                tr: ""
-                zh: ""
-                fa: ""
-              type: bigint
-              component: Colibri.UI.Forms.Number
-              class: int
-              attrs:
-                inputWidth: ""
-              params:
-                required: false
-                enabled: true
-                canbeempty: true
-                readonly: false
-                list: false
-                template: false
-              group: window
-              placeholder:
-                ru: 0 - самый высокий
-                en: 0 - highest priority
-                it: ""
-                hy: ""
-                es: ""
-                kk: ""
-                uz: ""
-                cz: ""
-                de: ""
-                tr: ""
-                zh: ""
-                fa: ""
-            name:
-              desc:
-                ru: Наименование роли
-                en: Role name
-                it: Nome del ruolo
-                hy: Դերի անվանումը
-              type: varchar
-              length: "255"
-              component: Colibri.UI.Forms.Text
-              class: string
-              attrs: []
-              params:
-                required: false
-                enabled: true
-                canbeempty: true
-                readonly: false
-                searchable: false
-                list: false
-                template: false
-                multiple: false
-                greed: ""
-                viewer: ~
-                vertical: false
-                visual: false
-                code: 0
-                mask: ""
-                fieldgenerator: ""
-                generator: ""
-                noteClass: ""
-                simplearraywidth: ""
-                simplearrayheight: ""
-                addlink:
-                  ru: ""
-                  en: ""
-                  it: ""
-                  hy: ""
-                removelink: true
-                updownlink: true
-                hasscroll: true
-                initempty: true
-                displayed_columns: ""
-                maxadd: ""
-                title: ""
-                removedesc: true
-                allow: ""
-                size: ""
-                validate:
-                - message:
-                    ru: ""
-                    en: ""
-                    it: ""
-                    hy: ""
-                  method: (field, validator) => { return true; /* false */ }
-                valuegenerator: ""
-                onchangehandler: ""
-              placeholder:
-                ru: ""
-                en: ""
-                it: ""
-                hy: ""
-              note:
-                ru: ""
-                en: ""
-                it: ""
-                hy: ""
-              tag: []
-              group: window
-            desc:
-              desc:
-                ru: Описание роли
-                en: Role Description
-                it: Descrizione del ruolo
-                hy: Դերի նկարագրություն
-              type: varchar
-              length: "255"
-              component: Colibri.UI.Forms.Text
-              class: string
-              attrs: []
-              params:
-                required: false
-                enabled: true
-                canbeempty: true
-                readonly: false
-                searchable: false
-                list: false
-                template: false
-                multiple: false
-                greed: ""
-                viewer: ~
-                vertical: false
-                visual: false
-                code: 0
-                mask: ""
-                fieldgenerator: ""
-                generator: ""
-                noteClass: ""
-                simplearraywidth: ""
-                simplearrayheight: ""
-                addlink:
-                  ru: ""
-                  en: ""
-                  it: ""
-                  hy: ""
-                removelink: true
-                updownlink: true
-                hasscroll: true
-                initempty: true
-                displayed_columns: ""
-                maxadd: ""
-                title: ""
-                removedesc: true
-                allow: ""
-                size: ""
-                validate:
-                - message:
-                    ru: ""
-                    en: ""
-                    it: ""
-                    hy: ""
-                  method: (field, validator) => { return true; /* false */ }
-                valuegenerator: ""
-                onchangehandler: ""
-              placeholder:
-                ru: ""
-                en: ""
-                it: ""
-                hy: ""
-              note:
-                ru: ""
-                en: ""
-                it: ""
-                hy: ""
-              tag: []
-              group: window
-          placeholder:
-            ru: ""
-            en: ""
-            it: ""
-            hy: ""
-          tag: []
-          group: window
         defaultrole:
           desc:
             ru: Роль по умолчанию
@@ -973,6 +727,7 @@ applications:
               module: Auth
               class: Backend
               method: Roles
+              depends: key
           selector:
             value: value
             title: title
@@ -4780,4 +4535,219 @@ oidc_clients:
       type: UNIQUE
       method: BTREE
       name: oidc_clients_client_id_idx
+roles:
+  desc:
+    ru: Роли
+    en: Roles
+    it: Ruoli
+    hy: Դերեր
+    es: Roles
+    kk: Рөлдер
+    uz: Rollar
+    cz: Role
+    de: Rollen
+    tr: Roller
+    zh: 角色
+    fa: نقش‌ها
+  access-point: auth
+  models:
+    table: Models\Roles
+    row: Models\Role
+  params:
+    visible: true
+    maybepublished: false
+    softdeletes: false
+  module: Auth
+  fields:
+    name:
+      desc:
+        ru: Название роли
+        en: Role name
+        it: Nome del ruolo
+        hy: Դերի անուն
+        es: Nombre del rol
+        kk: Рөл атауы
+        uz: Rol nomi
+        cz: Název role
+        de: Rollenname
+        tr: Rol adı
+        zh: 角色名称
+        fa: نام نقش
+      type: varchar
+      length: 255
+      component: Colibri.UI.Forms.Text
+      class: string
+      params:
+        required: true
+        enabled: true
+        canbeempty: false
+        readonly: false
+        list: true
+        template: false
+      attrs:
+        inputWidth: ""
+      group: window
+    desc:
+      desc:
+        ru: Описание роли
+        en: Role description
+        it: Descrizione del ruolo
+        hy: Դերի նկարագրություն
+        es: Descripción del rol
+        kk: Рөл сипаттамасы
+        uz: Rol tavsifi
+        cz: Popis role
+        de: Rollenbeschreibung
+        tr: Rol açıklaması
+        zh: 角色描述
+        fa: توضیح نقش
+      type: varchar
+      length: 255
+      component: Colibri.UI.Forms.Text
+      class: string
+      params:
+        required: false
+        enabled: true
+        canbeempty: true
+        readonly: false
+        list: true
+        template: false
+      attrs:
+        inputWidth: ""
+      group: window
+    priority:
+      desc:
+        ru: Приоритет
+        en: Priority
+        it: Priorità
+        hy: Առաջնահերթություն
+        es: Prioridad
+        kk: Басымдық
+        uz: Ustuvorlik
+        cz: Priorita
+        de: Priorität
+        tr: Öncelik
+        zh: 优先级
+        fa: اولویت
+      note:
+        ru: 0 — самый высокий приоритет
+        en: 0 is the highest priority
+        it: 0 è la priorità più alta
+        hy: 0-ն ամենաբարձր առաջնահերթությունն է
+        es: 0 es la prioridad más alta
+        kk: 0 — ең жоғары басымдық
+        uz: 0 — eng yuqori ustuvorlik
+        cz: 0 je nejvyšší priorita
+        de: 0 ist die höchste Priorität
+        tr: 0 en yüksek önceliktir
+        zh: 0 为最高优先级
+        fa: ۰ بالاترین اولویت است
+      type: int
+      component: Colibri.UI.Forms.Number
+      class: int
+      default: 0
+      params:
+        required: false
+        enabled: true
+        canbeempty: true
+        readonly: false
+        list: true
+        template: false
+      attrs:
+        inputWidth: ""
+      group: window
+    applications:
+      desc:
+        ru: Приложения
+        en: Applications
+        it: Applicazioni
+        hy: Հավելվածներ
+        es: Aplicaciones
+        kk: Қолданбалар
+        uz: Ilovalar
+        cz: Aplikace
+        de: Anwendungen
+        tr: Uygulamalar
+        zh: 应用
+        fa: برنامه‌ها
+      note:
+        ru: Приложения, в которых доступна роль. Пустой список — роль доступна во всех приложениях
+        en: Applications where the role is available. An empty list makes the role available in all applications
+        it: Applicazioni in cui il ruolo è disponibile. Un elenco vuoto rende il ruolo disponibile in tutte le applicazioni
+        hy: Հավելվածներ, որտեղ դերը հասանելի է։ Դատարկ ցանկի դեպքում դերը հասանելի է բոլոր հավելվածներում
+        es: Aplicaciones en las que el rol está disponible. Una lista vacía hace que el rol esté disponible en todas las aplicaciones
+        kk: Рөл қолжетімді қолданбалар. Бос тізім рөлді барлық қолданбаларда қолжетімді етеді
+        uz: Rol mavjud bo'lgan ilovalar. Bo'sh ro'yxat rolni barcha ilovalarda mavjud qiladi
+        cz: Aplikace, ve kterých je role dostupná. Prázdný seznam zpřístupní roli ve všech aplikacích
+        de: Anwendungen, in denen die Rolle verfügbar ist. Eine leere Liste macht die Rolle in allen Anwendungen verfügbar
+        tr: Rolün kullanılabildiği uygulamalar. Boş liste rolü tüm uygulamalarda kullanılabilir yapar
+        zh: 角色可用的应用。列表为空时，角色在所有应用中可用
+        fa: برنامه‌هایی که نقش در آن‌ها در دسترس است. فهرست خالی نقش را در همه برنامه‌ها در دسترس می‌کند
+      type: json
+      component: Colibri.UI.Forms.Array
+      class: ArrayField
+      default: json_array()
+      fields:
+        application:
+          desc:
+            ru: Приложение
+            en: Application
+            it: Applicazione
+            hy: Հավելված
+            es: Aplicación
+            kk: Қолданба
+            uz: Ilova
+            cz: Aplikace
+            de: Anwendung
+            tr: Uygulama
+            zh: 应用
+            fa: برنامه
+          type: bigint
+          component: Colibri.UI.Forms.Select
+          class: Application
+          lookup:
+            storage:
+              module: Auth
+              name: applications
+              select: key
+              value: id
+              title: key
+              group: ""
+              order: ""
+              limit: ~
+              filter: ""
+              depends: ""
+              controller:
+                module: Manage
+                class: Lookup
+                method: Get
+          selector:
+            value: id
+            title: key
+          params:
+            required: true
+            enabled: true
+            searchable: false
+            viewer: Colibri.UI.SelectViewer
+      params:
+        required: false
+        enabled: true
+        canbeempty: true
+        readonly: false
+        list: true
+        template: false
+        viewer: Colibri.UI.ArrayViewer
+        removelink: true
+        updownlink: true
+        hasscroll: true
+        initempty: true
+      attrs: []
+      group: window
+  indices:
+    roles_name_idx:
+      fields:
+      - name
+      type: UNIQUE
+      method: BTREE
+      name: roles_name_idx
 ...

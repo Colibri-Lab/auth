@@ -9,7 +9,8 @@ checked again at token exchange and at `userinfo`.
 Applications carry two independent flags: **Native** allows the application to
 be resolved from native Auth requests, **OAuth 2.0** allows OpenID Connect
 clients to use it. Create a separate OAuth application for every consumer (for
-example `gitlab` and `technitium`) and hold that consumer's roles there.
+example `gitlab` and `technitium`) and bind that consumer's roles to it in the
+shared **Roles** storage (roles with no applications are available everywhere).
 
 Every OAuth application has its own issuer host: `https://` + the
 `hosts.domains.auth` pattern with `*` replaced by the application key, for
@@ -150,8 +151,8 @@ an isolated local booth, not deployed to Auth or connected to production GitLab.
 In the Auth administration storage editor:
 
 1. Create a dedicated Auth application for the consumer with **OAuth 2.0**
-   enabled (disable **Native** if it is not a native Auth application) and its
-   roles.
+   enabled (disable **Native** if it is not a native Auth application), then
+   bind its roles to it in the shared **Roles** storage.
 2. Create an **OpenID Connect clients** record with a descriptive name, that
    application, and the exact HTTPS callback URI. Leave it disabled.
 3. Save it; Auth generates the immutable `client_id`.
@@ -243,7 +244,8 @@ Prerequisites:
    (`technitium.auth.atg.loc`).
 3. Keep a working local Technitium administrator for recovery.
 
-Register an Auth client whose application holds the roles to map, with the
+Register an Auth client whose application has the roles to map bound in the
+**Roles** storage, with the
 callback, for example:
 
 ```text

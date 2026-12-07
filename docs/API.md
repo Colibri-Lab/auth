@@ -15,10 +15,11 @@ Member responses expose `role` as an array of objects, for example
 The administration form uses `Colibri.UI.Forms.Array` with one role-name field per
 item; the storage is JSON and the model field extends `ArrayField`.
 `ChangeRole` accepts this same array (or a legacy single role name) and validates
-every name against the selected application's roles. An empty array removes all roles.
+every name against the roles available in the selected application (shared
+`roles` storage entries bound to it or to all applications). An empty array removes all roles.
 The administrator check accepts `administrator` anywhere in the assigned list.
 Priority comparisons use the assigned application role with the lowest numeric
-priority; ties follow the application's role-list order. `ListByRole` matches any
+priority; ties follow role creation order. `ListByRole` matches any
 assigned role. Registration still assigns only the trusted invitation/default role
 and does not accept privileged roles from caller input.
 Member-list access is denied for an empty role list and for the `user`-only role list.

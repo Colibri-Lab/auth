@@ -132,7 +132,9 @@ class AppController extends WebController
         $code = 200;
 
         $app = Module::Instance()->application;
-        $result = $app->params->roles->ToArray(true);
+        foreach ($app->GetRoles() as $role) {
+            $result[] = ['priority' => $role->priority, 'name' => $role->name, 'desc' => $role->desc];
+        }
             
         return $this->Finish(
             $code,

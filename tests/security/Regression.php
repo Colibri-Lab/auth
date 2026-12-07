@@ -21,6 +21,8 @@ use Colibri\Utils\Cache\Mem;
 use App\Modules\Auth\Ldap\Directory;
 use RuntimeException;
 
+require_once __DIR__ . '/RoleFixtures.php';
+
 /**
  * Exercises the deployed Auth HTTP boundary using isolated fixture identities.
  * @class
@@ -62,6 +64,14 @@ class Regression
     private ?Application $_application = null;
 
     /**
+     * Temporary shared role bindings for the fixture application.
+     * @var RoleFixtures
+     * @private
+     * @ignore
+     */
+    private RoleFixtures $_roleFixtures;
+
+    /**
      * Exact fixture logins scheduled for cleanup before creation.
      * @var string[]
      * @private
@@ -97,6 +107,7 @@ class Regression
             throw new RuntimeException('Invalid security test origin');
         }
         $this->_origin = $origin;
+        $this->_roleFixtures = new RoleFixtures();
         $this->_runId = 'security-test-' . bin2hex(random_bytes(12));
     }
 
@@ -116,16 +127,18 @@ class Regression
                 'askforphone' => true,
                 'livetime' => 3600,
                 'multilogin' => true,
-                'defaultrole' => 'user',
-                'roles' => [
-                    ['name' => 'administrator', 'desc' => 'Fixture administrator'],
-                    ['name' => 'user', 'desc' => 'Fixture user']
-                ],
+                'defaultrole' => '',
                 'domains' => [['pattern' => parse_url($this->_origin, PHP_URL_HOST)]],
                 'enable_device_authentification' => false,
                 'enable_two_factor_authentication' => true,
                 'enable_two_factor_authentification_applications' => true
             ];
+            $this->_save($this->_application);
+            $this->_roleFixtures->Bind($this->_application, 'administrator', 'Fixture administrator', 1);
+            $this->_roleFixtures->Bind($this->_application, 'user', 'Fixture user', 10);
+            $params = $this->_application->params->ToArray(true);
+            $params['defaultrole'] = 'user';
+            $this->_application->params = $params;
             $this->_save($this->_application);
             $headers = [
                 'X-AppName: ' . $this->_application->key,
@@ -195,12 +208,22 @@ class Regression
             && Members::LoadById($member->id)->GetRoleNames() === ['user', 'administrator']);
 
         $application = Applications::LoadById($this->_application->id);
-        $application->params->roles = [
-            ['name' => 'administrator', 'desc' => 'Fixture administrator', 'priority' => 1],
-            ['name' => 'user', 'desc' => 'Fixture user', 'priority' => 10]
-        ];
-        $this->_save($application);
-        $this->_check('priority-uses-most-privileged-assigned-role', $fresh->GetApplicationRole($application)->name === 'administrator');
+        $administrator = $application->GetRole('administrator');
+        $user = $application->GetRole('user');
+        $expected = (int)$administrator->priority <= (int)$user->priority ? 'administrator' : 'user';
+        $this->_check('priority-uses-most-privileged-assigned-role', $fresh->GetApplicationRole($application)->name === $expected);
+        $params = $application->params->ToArray(true);
+        $params['defaultrole'] = 'unknown-fixture-role';
+        $application->params = $params;
+        $rejected = false;
+        try {
+            $application->Save(true);
+        } catch (\Colibri\Exceptions\BadRequestException) {
+            $rejected = true;
+        }
+        $this->_check('unavailable-default-role-is-rejected', $rejected
+            && Applications::LoadById($application->id)->params->defaultrole === 'user');
+        $application = Applications::LoadById($this->_application->id);
         $directory = new Directory($application->key, $application->token);
         $base = $directory->GetBaseDn();
         $dn = 'uid=' . $member->token . ',ou=users,' . $base;
@@ -754,6 +777,7 @@ class Regression
      */
     private function _cleanup(): void
     {
+        $this->_roleFixtures->Restore();
         foreach ($this->_confirmationIds as $id) {
             $record = Confirmations::LoadById($id);
             if ($record) {

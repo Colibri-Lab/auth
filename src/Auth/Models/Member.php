@@ -199,13 +199,13 @@ class Member extends BaseModelDataRow
      * Finds the most privileged configured role for priority comparisons.
      * @public
      * @param Application $application Application defining the roles.
-     * @return ObjectField|null Role with the lowest priority number.
+     * @return Role|null Role with the lowest priority number.
      */
-    public function GetApplicationRole(Application $application): ?ObjectField
+    public function GetApplicationRole(Application $application): ?Role
     {
         $names = $this->GetRoleNames();
         $result = null;
-        foreach ($application->params->roles as $role) {
+        foreach ($application->GetRoles() as $role) {
             if (in_array($role->name, $names, true) && ($result === null || $role->priority < $result->priority)) {
                 $result = $role;
             }

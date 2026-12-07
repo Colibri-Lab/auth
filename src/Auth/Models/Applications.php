@@ -173,29 +173,26 @@ class Applications extends BaseModelDataTable
     }
 
     /**
-     * Collects the unique roles configured in all applications.
+     * Collects the shared roles together with the keys of the applications they apply to.
      * @public
      * @static
      * @return array<string, array{name: string, desc: string, applications: string[]}> Roles keyed by name.
      */
     public static function LoadRoles(): array
     {
-        $roles = [];
-        $applications = self::LoadAll(-1, 1000);
-        if (!$applications) {
-            return $roles;
+        $keys = [];
+        foreach (self::LoadAll(-1, 1000) ?? [] as $application) {
+            $keys[(int)$application->id] = (string)$application->key;
         }
-        foreach ($applications as $application) {
-            foreach ($application->params?->roles ?? [] as $role) {
-                $name = (string)$role->name;
-                if ($name === '') {
-                    continue;
-                }
-                if (!isset($roles[$name])) {
-                    $roles[$name] = ['name' => $name, 'desc' => (string)$role->desc, 'applications' => []];
-                }
-                $roles[$name]['applications'][] = (string)$application->key;
+        $roles = [];
+        foreach (Roles::LoadAll(-1, 1000) ?? [] as $role) {
+            $name = (string)$role->name;
+            if ($name === '') {
+                continue;
             }
+            $ids = $role->GetApplicationIds();
+            $applications = empty($ids) ? array_values($keys) : array_values(array_intersect_key($keys, array_flip($ids)));
+            $roles[$name] = ['name' => $name, 'desc' => (string)$role->desc, 'applications' => $applications];
         }
         return $roles;
     }

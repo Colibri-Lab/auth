@@ -266,7 +266,7 @@ class OidcClient extends BaseModelDataRow
         }
         $names = $member->GetRoleNames();
         $groups = [];
-        foreach ($application->params->roles ?? [] as $role) {
+        foreach ($application->GetRoles() as $role) {
             $name = (string)$role->name;
             if ($name !== '' && in_array($name, $names, true)) {
                 $groups[] = $name;
