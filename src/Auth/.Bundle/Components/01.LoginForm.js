@@ -7,46 +7,6 @@
 App.Modules.Auth.Components.LoginForm = class extends Colibri.UI.Component  {
 
     /**
-     * Active OAuth transaction, if this form requires fresh authentication.
-     * @var {String|null}
-     * @private
-     * @ignore
-     */
-    _oidcTransaction = null;
-
-    /**
-     * Current OAuth authentication phase.
-     * @var {String}
-     * @private
-     * @ignore
-     */
-    _oidcPhase = 'password';
-
-    /**
-     * Password-reset links container.
-     * @var {Colibri.UI.FlexBox|null}
-     * @private
-     * @ignore
-     */
-    _linksContainer = null;
-
-    /**
-     * Registration links container.
-     * @var {Colibri.UI.FlexBox|null}
-     * @private
-     * @ignore
-     */
-    _registerContainer = null;
-
-    /**
-     * Current dynamically rendered OAuth verification field.
-     * @var {Colibri.UI.Forms.Field|null}
-     * @private
-     * @ignore
-     */
-    _oidcCode = null;
-
-    /**
      * @constructor
      * @param {string} name name of component
      * @param {Element|Colibri.UI.component} container container of component
@@ -65,8 +25,6 @@ App.Modules.Auth.Components.LoginForm = class extends Colibri.UI.Component  {
         this._registerButton = this.Children('button-container2/register');
         this._resetButton = this.Children('links-container/reset');
         this._buttonContainerFingerprint = this.Children('button-container/fingerprint');
-        this._linksContainer = this.Children('links-container');
-        this._registerContainer = this.Children('button-container2');
         
 
         this._timerContainer = this.Children('timer-container');
@@ -83,22 +41,13 @@ App.Modules.Auth.Components.LoginForm = class extends Colibri.UI.Component  {
         this._requestCode.AddHandler('Clicked', this.__requestCodeAgainClicked, false, this);
         this._buttonContainerFingerprint.AddHandler('Clicked', this.__buttonContainerFingerprintClicked, false, this);
 
-        const transaction = new URLSearchParams(location.search).get('oidc');
-        if (/^[a-f0-9]{48}$/.test(transaction || '')) {
-            this._oidcTransaction = transaction;
-            this._linksContainer.shown = false;
-            this._registerContainer.shown = false;
-            this._buttonContainerFingerprint.shown = false;
-            this._renderFields(false);
-        } else {
-            Auth.App.Settings().then((settings) => {
-                this._renderFields(settings.params.askforemail);
-                this._buttonContainerFingerprint.shown = settings.params.enable_device_authentification;
-                if(settings.params.enable_device_authentification) {
-                    this.__buttonContainerFingerprintClicked(null, null);
-                }
-            });
-        }
+        Auth.App.Settings().then((settings) => {
+            this._renderFields(settings.params.askforemail);
+            this._buttonContainerFingerprint.shown = settings.params.enable_device_authentification;
+            if(settings.params.enable_device_authentification) {
+                this.__buttonContainerFingerprintClicked(null, null);
+            }
+        });
 
     } 
 
@@ -316,10 +265,6 @@ App.Modules.Auth.Components.LoginForm = class extends Colibri.UI.Component  {
      * @public
      */
     Login(rerequestCode = false) {
-        if (this._oidcTransaction) {
-            this._loginOidc();
-            return;
-        }
         const value = Object.cloneRecursive(this._form.value);
         this._form.enabled = false;
         this._loginButton.enabled = false;
@@ -369,93 +314,6 @@ App.Modules.Auth.Components.LoginForm = class extends Colibri.UI.Component  {
         });
     }
 
-    /**
-     * Delivers an OAuth form_post authorization response to the registered redirect URI.
-     * @private
-     * @ignore
-     * @param {String} action Registered redirect URI.
-     * @param {Object} fields Authorization response parameters.
-     * @returns {void}
-     */
-    _postOidcResponse(action, fields) {
-        // A top-level form submission is required by the OAuth form_post response mode.
-        const form = document.createElement('form');
-        form.method = 'post';
-        form.action = action;
-        form.style.display = 'none';
-        Object.entries(fields).forEach(([name, value]) => {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = name;
-            input.value = String(value);
-            form.appendChild(input);
-        });
-        document.body.appendChild(form);
-        form.submit();
-    }
-
-    /**
-     * Submits only the credentials required by the current OAuth phase.
-     * @private
-     * @ignore
-     * @returns {void}
-     */
-    _loginOidc() {
-        const value = this._form.value;
-        const params = {transaction: this._oidcTransaction};
-        if (this._oidcPhase === 'password') {
-            params.login = value.login;
-            params.password = value.password;
-        } else {
-            params.code = value.code;
-        }
-        this._form.enabled = false;
-        this._loginButton.enabled = false;
-        Auth.Authenticate(params).then(response => {
-            const result = response.result;
-            this._form.value = {};
-            if (result?.stage === 'complete' && typeof result.redirect === 'string') {
-                if (result.method === 'post') {
-                    this._postOidcResponse(result.redirect, result.fields ?? {});
-                } else {
-                    window.location.assign(result.redirect);
-                }
-                return;
-            }
-            if (result?.stage !== 'totp' && result?.stage !== 'email') {
-                throw new Error('Invalid OAuth authentication response');
-            }
-            this._oidcPhase = result.stage;
-            const fields = Object.cloneRecursive(this._form.fields);
-            fields.login.params.hidden = true;
-            fields.password.params.hidden = true;
-            fields.code.params.hidden = false;
-            fields.code.desc = result.stage === 'totp'
-                ? '#{auth-loginform-appcode-desc}'
-                : '#{auth-loginform-code-desc}';
-            fields.code.params.validate[0].message = '#{auth-loginform-oidc-code-validation}';
-            fields.code.params.validate[0].method = '(field) => /^[0-9]{6}$/.test(field.value ?? "")';
-            this._form.fields = fields;
-            this._oidcCode = this._form.Children('code');
-            this._form.enabled = true;
-            this._loginButton.enabled = true;
-            this._oidcCode.Focus();
-        }).catch(response => {
-            let message = '#{auth-loginform-oidc-unavailable}';
-            if (response?.result?.error === 'invalid_grant') {
-                message = '#{auth-loginform-oidc-invalid}';
-            } else if (response?.result?.error === 'invalid_request' || response?.result?.error === 'access_denied') {
-                message = '#{auth-loginform-oidc-restart}';
-            } else if (response?.result?.error === 'slow_down') {
-                message = '#{auth-loginform-oidc-rate-limit}';
-            }
-            this._validator.Invalidate('form', message);
-            this._form.enabled = true;
-            this._loginButton.enabled = true;
-            this._form.Focus();
-        });
-    }
-    
     /**
      * Login method to authenticate the user with the provided credentials
      * @param {object} credentials - The credentials object containing the necessary authentication information

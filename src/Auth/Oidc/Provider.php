@@ -2,8 +2,11 @@
 
 namespace App\Modules\Auth\Oidc;
 
+use App\Modules\Auth\Models\Application;
+use App\Modules\Auth\Models\Applications;
 use App\Modules\Auth\Models\Member;
 use App\Modules\Auth\Models\Members;
+use App\Modules\Auth\Models\OidcClient;
 use App\Modules\Auth\Models\OidcClients;
 use App\Modules\Auth\Module;
 use Colibri\App;
@@ -31,12 +34,20 @@ use RuntimeException;
 class Provider
 {
     /**
-     * Canonical issuer origin.
+     * Issuer origin of the application host serving the request.
      * @var string
      * @private
      * @ignore
      */
     private string $_issuer;
+
+    /**
+     * OAuth 2.0 application identified by the request host.
+     * @var Application
+     * @private
+     * @ignore
+     */
+    private Application $_application;
 
     /**
      * Trusted reverse proxy addresses.
@@ -95,22 +106,21 @@ class Provider
     private Repositories $_repositories;
 
     /**
-     * Loads and validates the provider's canonical configuration.
+     * Loads the provider configuration for the OAuth 2.0 application host serving the request.
      * @public
+     * @throws OAuthServerException When the request host is not an OAuth 2.0 application host.
      * @throws RuntimeException When configuration or required services are unavailable.
      */
     public function __construct()
     {
         $module = Module::Instance();
-        $issuer = $module->Config('oidc.issuer', '')->GetValue();
-        if (
-            !is_string($issuer)
-            || !preg_match('~\Ahttps://[a-z0-9][a-z0-9._-]*\z~D', $issuer)
-            || parse_url($issuer, PHP_URL_HOST) === null
-        ) {
-            throw new RuntimeException('An HTTPS OAuth issuer must be configured');
+        $host = strtolower((string)App::$request->host);
+        $application = self::HostApplication($host);
+        if (!$application) {
+            throw OAuthServerException::accessDenied('OAuth 2.0 is not enabled for this host');
         }
-        $this->_issuer = $issuer;
+        $this->_application = $application;
+        $this->_issuer = 'https://' . $host;
 
         $this->_trustedProxies = $module->Config('oidc.trusted-proxies', [])->ToArray();
         foreach ($this->_trustedProxies as $address) {
@@ -159,7 +169,30 @@ class Provider
             throw new RuntimeException('OAuth state storage is unavailable');
         }
         $this->_cache = Mem::$instance;
-        $this->_repositories = new Repositories($this->_cache, $this->_issuer);
+        $this->_repositories = new Repositories($this->_cache, $this->_issuer, $this->_application);
+    }
+
+    /**
+     * Finds the OAuth 2.0 application whose key matches the request host in the Auth host patterns.
+     * @public
+     * @static
+     * @param string $host Request host.
+     * @return Application|null Application with OAuth 2.0 enabled or null.
+     */
+    public static function HostApplication(string $host): ?Application
+    {
+        $patterns = App::$config->Query('hosts.domains.auth', [])->AsArray();
+        foreach ((array)$patterns as $pattern) {
+            if (!is_string($pattern) || substr_count($pattern, '*') !== 1) {
+                continue;
+            }
+            $regex = '~\A' . str_replace('\\*', '([a-z0-9][a-z0-9-]*)', preg_quote(strtolower($pattern), '~')) . '\z~D';
+            if (preg_match($regex, $host, $matches)) {
+                $application = Applications::LoadByKey($matches[1]);
+                return $application && $application->oauth ? $application : null;
+            }
+        }
+        return null;
     }
 
     /**
@@ -170,6 +203,29 @@ class Provider
     public function Issuer(): string
     {
         return $this->_issuer;
+    }
+
+    /**
+     * Returns the OAuth 2.0 application served by the request host.
+     * @public
+     * @return Application Application of the issuer.
+     */
+    public function Application(): Application
+    {
+        return $this->_application;
+    }
+
+    /**
+     * Checks whether a registered client may authorize members through this issuer.
+     * @public
+     * @param OidcClient|null $client Registered client.
+     * @return bool Whether the client is available and belongs to the issuer application.
+     */
+    public function AcceptsClient(?OidcClient $client): bool
+    {
+        return $client !== null
+            && $client->IsAvailable()
+            && (int)$client->application->id === (int)$this->_application->id;
     }
 
     /**
@@ -194,14 +250,13 @@ class Provider
     }
 
     /**
-     * Requires the configured HTTPS host and, for browser writes, the same origin.
+     * Requires HTTPS on the issuer host and the expected HTTP method.
      * @public
      * @param string $method Required HTTP method.
-     * @param bool $sameOrigin Whether an Origin header is required.
      * @return void
      * @throws OAuthServerException If the request is not allowed.
      */
-    public function CheckRequest(string $method, bool $sameOrigin = false): void
+    public function CheckRequest(string $method): void
     {
         $server = App::$request->server;
         $peer = (string)($server->{'remote_addr'} ?? '');
@@ -211,13 +266,10 @@ class Provider
             $secure = strtolower($this->Header('x-forwarded-proto')) === 'https';
         }
         if (!$secure || strtolower((string)App::$request->host) !== parse_url($this->_issuer, PHP_URL_HOST)) {
-            throw OAuthServerException::accessDenied('The configured HTTPS issuer is required');
+            throw OAuthServerException::accessDenied('The HTTPS issuer host is required');
         }
         if (strtoupper((string)$server->{'request_method'}) !== $method) {
             throw new OAuthServerException('The HTTP method is not allowed', 3, 'invalid_request', 405);
-        }
-        if ($sameOrigin && !hash_equals($this->_issuer, $this->Header('origin'))) {
-            throw OAuthServerException::accessDenied('The browser request origin is not allowed');
         }
     }
 
@@ -329,7 +381,7 @@ class Provider
         $clientId = $parameters['client_id'] ?? '';
         $redirect = $parameters['redirect_uri'] ?? '';
         $client = $clientId !== '' ? OidcClients::LoadByClientId($clientId) : null;
-        if (!$client || !$client->enabled || !$client->HasSecret() || $redirect === ''
+        if (!$this->AcceptsClient($client) || $redirect === ''
             || !hash_equals((string)$client->redirect_uri, $redirect)) {
             throw OAuthServerException::invalidClient($this->_request('GET', $parameters));
         }
@@ -361,12 +413,28 @@ class Provider
     public function CompleteAuthorization(AuthorizationRequestInterface $request, Member $member): ResponseInterface
     {
         $client = OidcClients::LoadByClientId($request->getClient()->getIdentifier());
-        if (!$client || !$client->AllowsMember($member)) {
+        if (!$this->AcceptsClient($client) || !$client->AllowsMember($member)) {
             throw OAuthServerException::accessDenied('The member is unavailable');
         }
         $request->setUser(new Identity($member));
         $request->setAuthorizationApproved(true);
         return $this->_server()->completeAuthorizationRequest($request, new Response());
+    }
+
+    /**
+     * Rejects an authorization request and returns the access_denied error to the client redirect URI.
+     * @public
+     * @param AuthorizationRequestInterface $request Validated request.
+     * @param Member $member Signed-in member who may not use the client.
+     * @return never
+     * @throws OAuthServerException Always, with the client redirect.
+     */
+    public function DenyAuthorization(AuthorizationRequestInterface $request, Member $member): never
+    {
+        $request->setUser(new Identity($member));
+        $request->setAuthorizationApproved(false);
+        $this->_server()->completeAuthorizationRequest($request, new Response());
+        throw OAuthServerException::accessDenied('The member is unavailable');
     }
 
     /**
@@ -408,7 +476,7 @@ class Provider
         }
         $member = Members::LoadById((int)$id);
         $client = OidcClients::LoadByClientId($clientId);
-        if (!$member || !$client || !$client->AllowsMember($member)) {
+        if (!$member || !$this->AcceptsClient($client) || !$client->AllowsMember($member)) {
             throw OAuthServerException::accessDenied('The member is unavailable');
         }
         $identity = new Identity($member);

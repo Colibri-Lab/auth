@@ -68,31 +68,35 @@ without redaction.
 
 ### OAuth / OpenID Connect suite
 
-Run against a dedicated configured OAuth deployment using its Auth CLI host:
+Run against a dedicated configured OAuth deployment using any host matching the
+wildcard `hosts.domains.auth` pattern as the Auth CLI host:
 
 ```sh
 AUTH_SECURITY_TESTS=1 AUTH_SECURITY_TESTS_OIDC_ONLY=1 \
-  sh bin/auth-security-tests.sh <auth-cli-host>
+  sh bin/auth-security-tests.sh <name>.<auth-wildcard-domain>
 ```
 
-The HTTPS target is `oidc.issuer`, not the CLI host. This suite exercises client
-registration guards, generic lookup confidentiality, discovery/JWKS, exact
-redirects, password login, S256 PKCE, signed token claims, Basic/body client
-authentication, TOTP replay protection, concurrent code exchange and live
-account/application/client revocation. Fixtures are deleted in `finally`.
+The HTTPS targets are the fixture applications' own issuer hosts and the profile
+host, so DNS/TLS must cover the wildcard. This suite exercises client
+registration guards, generic lookup confidentiality, per-application issuers,
+discovery/JWKS, exact redirects, the profile sign-in redirect, native session
+reuse, `prompt=login`, MFA-verified sessions, `access_denied` without a role,
+cookie domain, S256 PKCE, signed token claims, Basic/body client
+authentication, concurrent code exchange and live account/application/client
+revocation. Fixtures are deleted in `finally`.
 
 Optional checks:
 
 - `AUTH_SECURITY_TESTS_OIDC_SLOW=1` waits for actual authorization-code expiry.
 - `AUTH_SECURITY_TESTS_OIDC_EXPECT_MAIL_DISABLED=1` requires disabled Tools SMTP
   and checks that email-MFA fails closed.
-- `AUTH_SECURITY_TESTS_OIDC_EMAIL_MAILBOX=<private-path>` enables email and
-  combined TOTP/email checks. Use an isolated TLS SMTP sink which synchronously
+- `AUTH_SECURITY_TESTS_OIDC_EMAIL_MAILBOX=<private-path>` enables email-factor
+  checks. Use an isolated TLS SMTP sink which synchronously
   appends `<recipient><TAB><six-digit-code>` lines to that file. The suite creates
   a temporary `confirmation_login_<locale>` notice and refuses to replace an
   existing notice. Never use real recipients or production SMTP credentials.
 - `AUTH_SECURITY_TESTS_OIDC_CA=<CA-file>` trusts a dedicated test certificate.
-- `AUTH_SECURITY_TESTS_OIDC_LOOPBACK_PORT=<port>` connects the issuer's port 443
+- `AUTH_SECURITY_TESTS_OIDC_LOOPBACK_PORT=<port>` connects every tested host's port 443
   to loopback at that port while preserving hostname/TLS verification.
 
 These are provider regression tests, not proof of a completed GitLab deployment.

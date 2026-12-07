@@ -120,13 +120,16 @@ class Applications extends BaseModelDataTable
     }    
 
     /**
-     * Берем приложение из заголовков запроса
+     * Loads an application with native or OAuth 2.0 sign-in identified by the request headers.
+     * @public
+     * @static
+     * @return Application|null Application or null when the headers do not match one.
      */
     static function LoadFromRequest(): ? Application
     {
         $appName = App::$request->headers->{'X-AppName'} ?? App::$request->headers->{'http_x_appname'};
         $appToken = App::$request->headers->{'X-AppToken'} ?? App::$request->headers->{'http_x_apptoken'};
-        $table = self::LoadByFilter(1, 1, '{key}=[[name:string]] and {token}=[[token:string]]', '', ['name' => $appName, 'token' => $appToken]);
+        $table = self::LoadByFilter(1, 1, '{key}=[[name:string]] and {token}=[[token:string]] and ({native}=1 or {oauth}=1)', '', ['name' => $appName, 'token' => $appToken]);
         return $table->Count() > 0 ? $table->First() : null;
     }
 

@@ -1,14 +1,14 @@
 
 texts: include(auth-langtexts.yaml)
+cookie-domain: ""
 routes: include(auth-routes.yaml)
 
 profile:
   application: auth-profile
 
 oidc:
-  issuer: ""
-  private-key: ""
-  encryption-key: ""
+  private-key: /etc/colibri-auth-oidc/signing.pem
+  encryption-key: /etc/colibri-auth-oidc/encryption.key
   trusted-proxies: []
 
 fileserver-token:

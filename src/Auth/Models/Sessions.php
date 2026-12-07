@@ -156,6 +156,22 @@ class Sessions extends BaseModelDataTable
 
     }
 
+    /**
+     * Loads the signed-in session identified by the browser cookie without creating a guest session.
+     * @public
+     * @static
+     * @return Session|null Session with a member or null.
+     */
+    public static function LoadMemberSessionFromRequest(): ?Session
+    {
+        $jwt = App::$request->cookie->{'cc-jwt'};
+        if (!is_string($jwt) || $jwt === '') {
+            return null;
+        }
+        $session = self::LoadByKey(md5($jwt));
+        return $session && $session->member ? $session : null;
+    }
+
     static function CreateGuestSession(): Session
     {
         $session = self::LoadEmpty();

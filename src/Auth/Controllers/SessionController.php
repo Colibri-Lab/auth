@@ -131,6 +131,8 @@ class SessionController extends WebController
             }
 
             $session->member = $member->token;
+            // The code is verified above only when the application requires a second factor configured by the member.
+            $session->mfa = (bool)($app->params->askforemail && $code && ($member->two_factor || $member->two_factor_application));
             $session->Save(true);
 
 

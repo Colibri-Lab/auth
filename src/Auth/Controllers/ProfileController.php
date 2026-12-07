@@ -6,7 +6,9 @@ use Colibri\App;
 use App\Modules\Auth\Module;
 use App\Modules\Auth\Models\Member;
 use App\Modules\Auth\Models\Members;
+use App\Modules\Auth\Models\OidcClients;
 use App\Modules\Auth\Models\Sessions;
+use App\Modules\Auth\Oidc\BrowserFlow;
 use App\Modules\Auth\Exceptions\AvatarNotFoundException;
 use Colibri\Exceptions\ApplicationErrorException;
 use Colibri\Exceptions\BadRequestException;
@@ -45,7 +47,7 @@ class ProfileController extends WebController
     ];
 
     /**
-     * Returns the profile site settings: application token and language options.
+     * Returns the profile site settings: application token, OAuth 2.0 sign-in application and language options.
      * @param RequestCollection $get GET request values.
      * @param RequestCollection $post POST request values.
      * @param PayloadCopy|null $payload Request payload.
@@ -58,6 +60,10 @@ class ProfileController extends WebController
         $ret = [
             'token' => $module->application?->token
         ];
+        $oauth = $this->_oauthSignIn($get->{'oauth'});
+        if ($oauth) {
+            $ret['oauth'] = $oauth;
+        }
 
         /** @var \App\Modules\Lang\Module|null $lang */
         $lang = App::$moduleManager->Get('lang');
@@ -70,6 +76,38 @@ class ProfileController extends WebController
         }
 
         return $this->Finish(200, 'ok', $ret);
+    }
+
+    /**
+     * Resolves the application whose sign-in form must be shown for an OAuth 2.0 authorization request.
+     * @private
+     * @ignore
+     * @param mixed $query Authorization query passed by the OAuth authorize endpoint.
+     * @return array|null Application key, token, host and authorize URL, or null for an invalid request.
+     */
+    private function _oauthSignIn(mixed $query): ?array
+    {
+        if (!is_string($query) || $query === '' || strlen($query) > 8192) {
+            return null;
+        }
+        parse_str($query, $parameters);
+        $clientId = $parameters['client_id'] ?? null;
+        $redirect = $parameters['redirect_uri'] ?? null;
+        if (!is_string($clientId) || !is_string($redirect)) {
+            return null;
+        }
+        $client = OidcClients::LoadByClientId($clientId);
+        $application = $client?->application;
+        if (!$client || !$client->IsAvailable() || !$application || !hash_equals((string)$client->redirect_uri, $redirect)) {
+            return null;
+        }
+        $domain = $application->GetLink();
+        return [
+            'key' => $application->key,
+            'token' => $application->token,
+            'domain' => $domain,
+            'authorize' => $domain . '/oauth/authorize?' . BrowserFlow::ReturnQuery($parameters)
+        ];
     }
 
     /**

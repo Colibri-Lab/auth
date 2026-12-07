@@ -22,6 +22,8 @@ use Colibri\Data\Storages\Models\DataRow as BaseModelDataRow;
  * @property string|null $key Ключ приложения  (наименование)
  * @property string|null $token Токен приложения (постоянный)
  * @property ParamsObjectField|null $params Параметры
+ * @property bool|null $native Нативный вход
+ * @property bool|null $oauth Вход через OAuth 2.0
  * endregion Properties;
  */
 class Application extends BaseModelDataRow
@@ -46,6 +48,8 @@ class Application extends BaseModelDataRow
 			'key' => [ 'oneOf' => [ [ 'type' => 'null'], ['type' => 'string', 'maxLength' => 255, ] ] ],
 			'token' => [ 'oneOf' => [ [ 'type' => 'null'], ['type' => 'string', 'maxLength' => 32, ] ] ],
 			'params' => [  'oneOf' => [ ParamsObjectField::JsonSchema, [ 'type' => 'null'] ] ],
+			'native' => [ 'oneOf' => [ [ 'type' => 'null'], ['type' => ['boolean','number'], 'enum' => [true, false, 0, 1],] ] ],
+			'oauth' => [ 'oneOf' => [ [ 'type' => 'null'], ['type' => ['boolean','number'], 'enum' => [true, false, 0, 1],] ] ],
 			# endregion SchemaProperties;
 
         ]

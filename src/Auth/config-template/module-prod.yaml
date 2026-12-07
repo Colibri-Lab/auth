@@ -2,13 +2,13 @@
 lang-cookie-domain: test.colibrilab.pro
   
 texts: include(auth-langtexts.yaml)
+cookie-domain: ""
 routes: include(auth-routes.yaml)
 
 profile:
   application: auth-profile
 
 oidc:
-  issuer: https://profile.auth.colibrilab.pro
   private-key: /etc/colibri-auth-oidc/signing.pem
   encryption-key: /etc/colibri-auth-oidc/encryption.key
   trusted-proxies: []

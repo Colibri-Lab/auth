@@ -1,15 +1,56 @@
 # OAuth 2.0 and OpenID Connect
 
 Auth provides a confidential-client authorization-code flow for applications such
-as GitLab. Each client belongs to an existing Auth application. A member must be
-active and have a role configured for that application; access is checked again
-at token exchange and at `userinfo`.
+as GitLab. Each client belongs to its own Auth application whose **OAuth 2.0**
+flag is enabled; only such applications can be selected for a client. A member
+must be active and have a role configured for that application; access is
+checked again at token exchange and at `userinfo`.
 
-Every authorization requires a fresh password, followed by every enabled factor:
-TOTP first, then email if both are enabled. Existing Auth sessions do not bypass
-these checks. There is no consent screen. Register only trusted applications:
-registration authorizes release of the requested supported profile/email claims.
-LDAP and ordinary Auth sessions remain separate.
+Applications carry two independent flags: **Native** allows the application to
+be resolved from native Auth requests, **OAuth 2.0** allows OpenID Connect
+clients to use it. Create a separate OAuth application for every consumer (for
+example `gitlab` and `technitium`) and hold that consumer's roles there.
+
+Every OAuth application has its own issuer host: `https://` + the
+`hosts.domains.auth` pattern with `*` replaced by the application key, for
+example `https://gitlab.auth.atg.loc` for the application `gitlab`. A client is
+accepted only on the host of its own application; discovery, authorize, token
+and userinfo on another application's host reject it, and tokens issued by one
+issuer are not valid on another.
+
+OAuth and native sign-in share one browser session, the ordinary `cc-jwt` cookie:
+
+- `/oauth/authorize` reuses the signed-in session from `cc-jwt` without asking
+  for the password again, provided the member may use the client.
+- Without a session the browser is redirected to the ordinary profile sign-in
+  form, `https://<hosts.domains.auth-profile[0]>/?oauth=<authorize query>`. The
+  profile resolves the client's application (`client_id` + exact registered
+  `redirect_uri`), signs in through the native session API of that
+  application's host and then returns to `/oauth/authorize`.
+- `prompt=login` signs the shared session out and requires a fresh sign-in.
+- A member with TOTP or email MFA (when the application has `askforemail`) is
+  accepted only from a session whose second factor was verified at login
+  (`sessions.mfa`); otherwise the session is signed out and the form is shown.
+- A member without a role in the application is returned to the client with
+  `error=access_denied`.
+
+`cookie-domain` in the Auth module configuration sets the `cc-jwt` cookie domain.
+Set it to the common parent of the profile and application hosts (for example
+`auth.atg.loc` for `profile.auth.atg.loc` and `*.auth.atg.loc`) so one sign-in is
+visible on every application; hosts outside that domain keep host-only cookies.
+Signing out on any of these hosts signs out everywhere. After changing it,
+browsers may still hold old host-only `cc-jwt` cookies, which take precedence
+until they expire or are cleared.
+
+The reverse proxy of each application host must set `X-AppName` to the
+application key taken from the subdomain; the browser sends only `X-AppToken`.
+The application token is public: the profile returns it for any registered
+`client_id`, and native requests are resolved for applications with **Native**
+or **OAuth 2.0** enabled.
+
+There is no consent screen. Register only trusted applications: registration
+authorizes release of the requested supported profile/email claims. LDAP
+sessions remain separate.
 
 The repository/entity adapters retain the lowercase method names required by
 the League/OpenID Connect interfaces; module-facing methods use Colibri naming.
@@ -19,18 +60,18 @@ the League/OpenID Connect interfaces; module-facing methods use Colibri naming.
 Configure the `oidc` mapping in the active Auth configuration:
 
 ```yaml
+cookie-domain: auth.atg.loc
 oidc:
-  issuer: https://profile.auth.atg.loc
   private-key: /etc/colibri-auth-oidc/signing.pem
   encryption-key: /etc/colibri-auth-oidc/encryption.key
   trusted-proxies: []
 ```
 
-The issuer must be an HTTPS origin without a trailing slash or path. Use the
-profile host, whose `/` renders the Auth sign-in page, not the bundle-only Auth
-host. Register that host under `auth-profile` before wildcard `auth` mappings in
-the booth's `config/hosts.yaml`. The Auth module must be enabled on that domain.
-The profile site and its configured Auth application must already work.
+The issuer is derived from the request host, so `hosts.domains.auth` must hold a
+wildcard pattern such as `*.auth.atg.loc`, and nginx, DNS and the TLS
+certificate must cover the same names (`server_name *.auth.atg.loc`, a
+`*.auth.atg.loc` SAN). The profile site and its configured Auth application must
+already work.
 
 Only add actual reverse-proxy IP addresses to `trusted-proxies` when PHP receives
 plain HTTP behind TLS termination. Direct nginx/FPM HTTPS requires no entry.
@@ -79,16 +120,22 @@ Fresh installation adds the OAuth dependencies, `oidc_clients` storage and
 before registering clients, and invalidate the affected host's storages cache
 after storage metadata changes.
 
-The production template uses `https://profile.auth.colibrilab.pro` and the
-persistent key paths above. The private CI deployment translates that issuer to
-`https://profile.auth.atg.loc`, alongside the existing domain replacements.
+The templates leave `cookie-domain` empty; set it in the deployed configuration.
+
+The `applications.native`/`applications.oauth` and `sessions.mfa` columns are
+added by migration. New columns default to native enabled and OAuth disabled,
+so existing OIDC clients stop working until their application is switched to
+OAuth or the client is moved to a dedicated OAuth application. Every consumer
+must then use its application's issuer (`https://<key>.auth.atg.loc`) as
+issuer/authority URL.
 Keys are intentionally not generated or copied by CI.
 
 For an existing booth updated with Composer, do not assume configuration is
 upgraded automatically: the root blank project registers `post-package-install`,
 not `post-package-update`, and the Auth installer does not overwrite existing
 configuration. Merge the `oidc`, `routes` and `oidc_clients` definitions into the
-active configuration while preserving local settings. Install/link the route
+active configuration while preserving local settings; remove the obsolete
+`oidc.issuer` key and add `cookie-domain`. Install/link the route
 file, invalidate storages cache, run migrations, and rebuild the Auth/profile
 bundles using the configured hosts and locales.
 
@@ -102,13 +149,16 @@ an isolated local booth, not deployed to Auth or connected to production GitLab.
 
 In the Auth administration storage editor:
 
-1. Create an **OpenID Connect clients** record with a descriptive name, the
-   intended Auth application, and the exact HTTPS callback URI. Leave it disabled.
-2. Save it; Auth generates the immutable `client_id`.
-3. Use **Create or rotate secret** from the record context menu. Copy the secret
+1. Create a dedicated Auth application for the consumer with **OAuth 2.0**
+   enabled (disable **Native** if it is not a native Auth application) and its
+   roles.
+2. Create an **OpenID Connect clients** record with a descriptive name, that
+   application, and the exact HTTPS callback URI. Leave it disabled.
+3. Save it; Auth generates the immutable `client_id`.
+4. Use **Create or rotate secret** from the record context menu. Copy the secret
    from the dialog's read-only text field directly to the consumer's private
    configuration; it is shown only once.
-4. Enable and save the client.
+5. Enable and save the client.
 
 For `gitlab.atg.loc`, the callback is exactly:
 
@@ -145,7 +195,7 @@ gitlab_rails['omniauth_providers'] = [
       name: 'openid_connect',
       scope: ['openid', 'profile', 'email'],
       response_type: 'code',
-      issuer: 'https://profile.auth.atg.loc',
+      issuer: 'https://gitlab.auth.atg.loc',
       discovery: true,
       client_auth_method: 'basic',
       uid_field: 'sub',
@@ -190,7 +240,7 @@ Prerequisites:
    `SameSite=None; Secure`, and Auth accepts only HTTPS callbacks.
 2. The Technitium host must trust the CA of the Auth issuer certificate, and
    Technitium's own resolver must resolve the issuer host
-   (`profile.auth.atg.loc`).
+   (`technitium.auth.atg.loc`).
 3. Keep a working local Technitium administrator for recovery.
 
 Register an Auth client whose application holds the roles to map, with the
@@ -204,8 +254,8 @@ Technitium SSO settings:
 
 | Field | Value |
 | --- | --- |
-| Authority | `https://profile.auth.atg.loc` |
-| Metadata Address | `https://profile.auth.atg.loc/.well-known/openid-configuration` |
+| Authority | `https://technitium.auth.atg.loc` |
+| Metadata Address | `https://technitium.auth.atg.loc/.well-known/openid-configuration` |
 | Client ID / Secret | from the Auth client record |
 | Scopes | `openid profile email groups` |
 | Group Map | Auth role name (e.g. `admin`) → Technitium group (e.g. `Administrators`) |
@@ -229,13 +279,12 @@ Supported scopes are `openid`, `profile`, `email`, `groups`; ID tokens use
 RS256. Response modes `query` and `form_post` are supported.
 Client authentication supports HTTP Basic and form-body credentials. PKCE, when
 used, requires S256; `plain` is rejected. Authorization codes are single-use and
-expire after two minutes; access/ID tokens last ten minutes. Browser interactions
-last ten minutes; emailed codes last at most five minutes.
+expire after two minutes; access/ID tokens last ten minutes; emailed codes last at
+most five minutes.
 
-Memcached stores ephemeral grants and interactions and must be shared by all PHP
-processes for the issuer. Eviction/restart invalidates outstanding state. TOTP
-replay protection applies to OAuth interactions; it is not shared with LDAP or
-legacy Auth login. Revoking application access prevents new exchanges and
+Memcached stores ephemeral grants and must be shared by all PHP processes for the
+issuers. Eviction/restart invalidates outstanding state. Second factors are
+checked by the native Auth login. Revoking application access prevents new exchanges and
 userinfo calls but does not log out an already-established GitLab session.
 
 Refresh tokens, implicit/password/client-credentials grants, consent management,

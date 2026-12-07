@@ -146,6 +146,9 @@ class OidcClient extends BaseModelDataRow
         if (!($this->application instanceof Application)) {
             throw new BadRequestException('An existing Auth application is required', 400);
         }
+        if (($isNew || $this->enabled || $this->IsPropertyChanged('application')) && !$this->application->oauth) {
+            throw new BadRequestException('OAuth 2.0 must be enabled for the selected Auth application', 400);
+        }
         $uri = $this->redirect_uri;
         $parts = is_string($uri) ? parse_url($uri) : false;
         if (
@@ -230,12 +233,23 @@ class OidcClient extends BaseModelDataRow
      */
     public function AllowsMember(Member $member): bool
     {
+        return $this->IsAvailable()
+            && !$member->blocked
+            && $member->GetApplicationRole($this->application) !== null;
+    }
+
+    /**
+     * Checks whether the client can currently authorize members.
+     * @public
+     * @return bool Whether the client is enabled, has a secret and belongs to an OAuth 2.0 application.
+     */
+    public function IsAvailable(): bool
+    {
         $application = $this->application;
         return $this->enabled
             && $this->HasSecret()
-            && !$member->blocked
             && $application instanceof Application
-            && $member->GetApplicationRole($application) !== null;
+            && (bool)$application->oauth;
     }
 
     /**

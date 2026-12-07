@@ -8,7 +8,8 @@ use App\Modules\Auth\Models\Member;
 use App\Modules\Auth\Models\Members;
 use App\Modules\Auth\Models\OidcClient;
 use App\Modules\Auth\Models\OidcClients;
-use App\Modules\Auth\Oidc\Provider;
+use App\Modules\Auth\Models\Sessions;
+use App\Modules\Auth\Module as AuthModule;
 use App\Modules\Manage\Controllers\LookupController;
 use App\Modules\Security\Models\User;
 use App\Modules\Security\Models\UserRoles;
@@ -141,6 +142,30 @@ class OidcRegression
     private ?string $_originalDomain;
 
     /**
+     * Origin of the Auth profile site that hosts the sign-in form.
+     * @var string
+     * @private
+     * @ignore
+     */
+    private string $_loginOrigin;
+
+    /**
+     * Issuer of another OAuth application that must not accept the fixture client.
+     * @var string
+     * @private
+     * @ignore
+     */
+    private string $_foreignIssuer;
+
+    /**
+     * Second OAuth application fixture.
+     * @var Application|null
+     * @private
+     * @ignore
+     */
+    private ?Application $_foreign = null;
+
+    /**
      * Creates a suite with random fixture credentials.
      * @public
      */
@@ -148,9 +173,32 @@ class OidcRegression
     {
         $this->_runId = 'oidc-test-' . bin2hex(random_bytes(12));
         $this->_password = 'Aa9!-' . bin2hex(random_bytes(20));
-        $this->_issuer = (new Provider())->Issuer();
+        $this->_issuer = $this->_applicationOrigin($this->_runId);
+        $this->_foreignIssuer = $this->_applicationOrigin($this->_runId . '-foreign');
+        $profile = App::$config->Query('hosts.domains.' . AuthModule::ProfileDomainKey, [])->AsArray()[0] ?? null;
+        if (!is_string($profile) || !preg_match('/\A[a-z0-9][a-z0-9.-]*\z/iD', $profile)) {
+            throw new RuntimeException('A concrete Auth profile host is required');
+        }
+        $this->_loginOrigin = 'https://' . strtolower($profile);
         $this->_originalRequest = App::$request;
         $this->_originalDomain = App::$domainKey;
+    }
+
+    /**
+     * Builds the issuer origin of an application from the wildcard Auth host pattern.
+     * @private
+     * @ignore
+     * @param string $key Application key.
+     * @return string Issuer origin.
+     */
+    private function _applicationOrigin(string $key): string
+    {
+        foreach (App::$config->Query('hosts.domains.auth', [])->AsArray() as $pattern) {
+            if (is_string($pattern) && substr_count($pattern, '*') === 1) {
+                return 'https://' . strtolower(str_replace('*', $key, $pattern));
+            }
+        }
+        throw new RuntimeException('A wildcard Auth application host pattern is required');
     }
 
     /**
@@ -163,7 +211,7 @@ class OidcRegression
         try {
             $this->_prepare();
             $this->_protocol();
-            $this->_totp();
+            $this->_sharedSession();
             $this->_concurrentExchange();
             if (getenv('AUTH_SECURITY_TESTS_OIDC_EXPECT_MAIL_DISABLED') === '1') {
                 $this->_disabledMail();
@@ -228,7 +276,17 @@ class OidcRegression
             'roles' => [['name' => 'user', 'desc' => 'Fixture user', 'priority' => 1]],
             'domains' => [['pattern' => parse_url($this->_issuer, PHP_URL_HOST)]]
         ];
+        $this->_application->native = true;
+        $this->_application->oauth = false;
         $this->_save($this->_application);
+
+        $this->_foreign = Applications::LoadEmpty();
+        $this->_foreign->key = $this->_runId . '-foreign';
+        $this->_foreign->token = bin2hex(random_bytes(16));
+        $this->_foreign->params = $this->_application->params->ToArray();
+        $this->_foreign->native = false;
+        $this->_foreign->oauth = true;
+        $this->_save($this->_foreign);
 
         $email = $this->_runId . '@example.invalid';
         $this->_member = Members::Register($email, $email, '+997' . random_int(1000000000, 9999999999), $this->_password);
@@ -255,6 +313,14 @@ class OidcRegression
         $this->_client->application = $this->_application;
         $this->_client->redirect_uri = $this->_redirect;
         $this->_client->enabled = false;
+        try {
+            $this->_client->Save(true);
+            $this->_check('client-requires-oauth-application', false);
+        } catch (BadRequestException $exception) {
+            $this->_check('client-requires-oauth-application', true);
+        }
+        $this->_application->oauth = true;
+        $this->_save($this->_application);
         $this->_save($this->_client);
         $this->_client->enabled = true;
         try {
@@ -343,7 +409,7 @@ class OidcRegression
     }
 
     /**
-     * Verifies discovery, password login, PKCE, tokens and one-use codes.
+     * Verifies discovery, issuer binding, native sign-in, PKCE, tokens and one-use codes.
      * @private
      * @ignore
      * @return void
@@ -355,6 +421,9 @@ class OidcRegression
         $jwks = $this->_request('GET', '/oauth/jwks');
         $this->_require('jwks-public-only', $jwks['status'] === 200
             && isset($jwks['body']['keys'][0]['n']) && !isset($jwks['body']['keys'][0]['d']));
+        $foreignDiscovery = $this->_request('GET', $this->_foreignIssuer . '/.well-known/openid-configuration');
+        $this->_check('each-application-host-has-own-issuer', $foreignDiscovery['status'] === 200
+            && ($foreignDiscovery['body']['issuer'] ?? null) === $this->_foreignIssuer);
         $this->_check('client-secret-not-serialized', !array_key_exists('secret_hash', $this->_client->ToArray(true))
             && $this->_client->VerifySecret($this->_clientSecret)
             && !$this->_client->VerifySecret('not-the-client-secret')
@@ -364,19 +433,51 @@ class OidcRegression
         $this->_check('unregistered-redirect-rejected', $invalid['status'] >= 400 && $invalid['status'] < 500);
         $invalid = $this->_authorize(['code_challenge_method' => 'plain']);
         $this->_check('plain-pkce-rejected', $invalid['status'] >= 400 && $invalid['status'] < 500);
+        $foreign = $this->_sessionAuthorize([], [], $this->_foreignIssuer);
+        $this->_check('client-of-another-application-rejected', $foreign['response']['status'] >= 400
+            && $foreign['response']['status'] < 500 && !$foreign['code'] && !$foreign['login']);
 
-        $flow = $this->_start();
-        $wrongCookie = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password], 'invalid');
-        $this->_check('browser-cookie-binding', $wrongCookie['status'] >= 400 && $wrongCookie['status'] < 500);
-        $wrongPassword = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => 'wrong']);
-        $this->_check('wrong-password-rejected', ($wrongPassword['body']['error'] ?? null) === 'invalid_grant');
-        $login = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $code = $this->_code($flow, $login);
+        $guest = $this->_sessionAuthorize(['prompt' => 'login'], []);
+        parse_str((string)parse_url($guest['response']['headers']['location'] ?? '', PHP_URL_QUERY), $query);
+        parse_str((string)($query['oauth'] ?? ''), $returned);
+        $this->_require('guest-redirected-to-profile-sign-in', $guest['login']
+            && ($returned['client_id'] ?? null) === $this->_client->client_id
+            && ($returned['state'] ?? null) === $guest['flow']['state']
+            && !isset($returned['prompt']));
+        $settings = $this->_request('GET', $this->_loginOrigin . '/modules/auth/profile/settings.json?' . http_build_query([
+            'oauth' => $query['oauth']
+        ]));
+        $oauth = $settings['body']['oauth'] ?? [];
+        $this->_check('profile-resolves-client-application', $settings['status'] === 200
+            && ($oauth['key'] ?? null) === $this->_application->key
+            && ($oauth['token'] ?? null) === $this->_application->token
+            && ($oauth['domain'] ?? null) === $this->_issuer
+            && ($oauth['authorize'] ?? null) === $this->_issuer . '/oauth/authorize?' . $query['oauth']);
+        $tampered = $this->_request('GET', $this->_loginOrigin . '/modules/auth/profile/settings.json?' . http_build_query([
+            'oauth' => http_build_query(['client_id' => $this->_client->client_id, 'redirect_uri' => 'https://attacker.example.invalid/'])
+        ]));
+        $this->_check('profile-rejects-unregistered-return', $tampered['status'] === 200
+            && isset($tampered['body']['token']) && !isset($tampered['body']['oauth']));
+
+        $wrongPassword = $this->_signIn('wrong-password');
+        $this->_check('native-wrong-password-rejected', $wrongPassword['status'] !== 200 && $wrongPassword['jwt'] === null);
+        $login = $this->_signIn();
+        $this->_require('native-sign-in', $login['status'] === 200 && $login['jwt'] !== null);
+        $this->_check('session-cookie-domain', $login['domain'] === $this->_cookieDomain());
+        $cookie = ['Cookie: cc-jwt=' . $login['jwt']];
+        $reuse = $this->_sessionAuthorize([], $cookie);
+        $this->_require('native-session-authorizes-without-password', $reuse['code'] !== null);
+        $flow = $reuse['flow'];
+        $code = $reuse['code'];
 
         $wrongVerifier = $this->_token($flow, $code, ['code_verifier' => str_repeat('a', 43)]);
         $this->_check('incorrect-pkce-rejected', ($wrongVerifier['body']['error'] ?? null) === 'invalid_grant');
         $wrongSecret = $this->_token($flow, $code, ['client_secret' => 'incorrect']);
         $this->_check('incorrect-client-secret-rejected', ($wrongSecret['body']['error'] ?? null) === 'invalid_client');
+        $foreignToken = $this->_request('POST', $this->_foreignIssuer . '/oauth/token', http_build_query($this->_tokenParameters($flow, $code)), [
+            'Content-Type: application/x-www-form-urlencoded'
+        ]);
+        $this->_check('code-cannot-be-exchanged-on-another-issuer', ($foreignToken['body']['error'] ?? null) === 'invalid_client');
         $token = $this->_token($flow, $code);
         $this->_require('authorization-code-exchange', $token['status'] === 200
             && isset($token['body']['id_token'], $token['body']['access_token']));
@@ -391,26 +492,29 @@ class OidcRegression
             && $token['body']['expires_in'] <= 600
             && $claims->exp - $claims->iat >= 598
             && $claims->exp - $claims->iat <= 600);
-        $userinfo = $this->_request('GET', '/oauth/userinfo', [], ['Authorization: Bearer ' . $token['body']['access_token']]);
+        $bearer = ['Authorization: Bearer ' . $token['body']['access_token']];
+        $userinfo = $this->_request('GET', '/oauth/userinfo', [], $bearer);
         $this->_check('userinfo-scope-and-subject', $userinfo['status'] === 200
             && ($userinfo['body']['sub'] ?? null) === (string)$this->_member->id
             && ($userinfo['body']['email'] ?? null) === $this->_member->email);
+        $foreignUserinfo = $this->_request('GET', $this->_foreignIssuer . '/oauth/userinfo', [], $bearer);
+        $this->_check('access-token-bound-to-issuer', $foreignUserinfo['status'] >= 400 && $foreignUserinfo['status'] < 500);
         $this->_member->blocked = true;
         $this->_save($this->_member);
-        $userinfo = $this->_request('GET', '/oauth/userinfo', [], ['Authorization: Bearer ' . $token['body']['access_token']]);
+        $userinfo = $this->_request('GET', '/oauth/userinfo', [], $bearer);
         $this->_check('blocked-member-cannot-use-access-token', ($userinfo['body']['error'] ?? null) === 'access_denied');
         $this->_member->blocked = false;
         $this->_save($this->_member);
         $this->_member->role = [];
         $this->_save($this->_member);
-        $userinfo = $this->_request('GET', '/oauth/userinfo', [], ['Authorization: Bearer ' . $token['body']['access_token']]);
+        $userinfo = $this->_request('GET', '/oauth/userinfo', [], $bearer);
         $this->_check('member-without-application-role-cannot-use-access-token',
             ($userinfo['body']['error'] ?? null) === 'access_denied');
         $this->_member->role = 'user';
         $this->_save($this->_member);
         $this->_client->enabled = false;
         $this->_save($this->_client);
-        $userinfo = $this->_request('GET', '/oauth/userinfo', [], ['Authorization: Bearer ' . $token['body']['access_token']]);
+        $userinfo = $this->_request('GET', '/oauth/userinfo', [], $bearer);
         $this->_check('disabled-client-cannot-use-access-token',
             ($userinfo['body']['error'] ?? null) === 'access_denied');
         $this->_client->enabled = true;
@@ -418,25 +522,22 @@ class OidcRegression
         $replay = $this->_token($flow, $code);
         $this->_check('authorization-code-single-use', ($replay['body']['error'] ?? null) === 'invalid_grant');
 
-        $invalid = $this->_authorize(['response_mode' => 'fragment']);
+        $invalid = $this->_authorize(['response_mode' => 'fragment'], $cookie);
         $this->_check('unsupported-response-mode-rejected', $invalid['status'] >= 400 && $invalid['status'] < 500);
-        $flow = $this->_start([
+        $form = $this->_sessionAuthorize([
             'scope' => 'openid profile email groups',
             'response_mode' => 'form_post',
             'x-client-SKU' => 'ID_NET10_0',
             'x-client-ver' => '8.19.2.0'
-        ]);
-        $login = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $fields = $login['body']['fields'] ?? [];
-        $this->_require('form-post-response', $login['status'] === 200
-            && ($login['body']['stage'] ?? null) === 'complete'
-            && ($login['body']['method'] ?? null) === 'post'
-            && ($login['body']['redirect'] ?? null) === $this->_redirect
-            && ($fields['state'] ?? null) === $flow['state']
-            && is_string($fields['code'] ?? null)
-            && array_keys($fields) === ['code', 'state']);
-        $code = $fields['code'];
-        $parameters = $this->_tokenParameters($flow, $code);
+        ], $cookie);
+        $raw = $form['response']['raw'];
+        $this->_require('form-post-response', $form['response']['status'] === 200
+            && str_starts_with($form['response']['headers']['content-type'] ?? '', 'text/html')
+            && str_contains($raw, 'action="' . htmlspecialchars($this->_redirect, ENT_QUOTES) . '"')
+            && str_contains($raw, 'value="' . $form['flow']['state'] . '"')
+            && str_contains($form['response']['headers']['content-security-policy'] ?? '', 'form-action ')
+            && preg_match('/name="code" value="([^"]+)"/', $raw, $match) === 1);
+        $parameters = $this->_tokenParameters($form['flow'], html_entity_decode($match[1], ENT_QUOTES));
         unset($parameters['client_id'], $parameters['client_secret']);
         $basic = base64_encode($this->_client->client_id . ':' . $this->_clientSecret);
         $token = $this->_request('POST', '/oauth/token', http_build_query($parameters), [
@@ -453,33 +554,179 @@ class OidcRegression
     }
 
     /**
-     * Verifies a TOTP challenge and cross-transaction replay rejection.
+     * Verifies how authorization treats the shared native session.
      * @private
      * @ignore
      * @return void
      */
-    private function _totp(): void
+    private function _sharedSession(): void
     {
+        $login = $this->_signIn();
+        $this->_require('native-sign-in', $login['status'] === 200 && $login['jwt'] !== null);
+        $cookie = ['Cookie: cc-jwt=' . $login['jwt']];
+        $forced = $this->_sessionAuthorize(['prompt' => 'login'], $cookie);
+        $after = $this->_sessionAuthorize([], $cookie);
+        $this->_check('prompt-login-signs-out-and-requires-sign-in', $forced['login'] && $forced['cleared']
+            && $after['login'] && !$after['code']);
+
+        $login = $this->_signIn();
+        $cookie = ['Cookie: cc-jwt=' . $login['jwt']];
+        $this->_member->role = [];
+        $this->_save($this->_member);
+        $withoutRole = $this->_sessionAuthorize([], $cookie);
+        $location = $withoutRole['response']['headers']['location'] ?? '';
+        parse_str((string)parse_url($location, PHP_URL_QUERY), $query);
+        $this->_check('member-without-role-gets-access-denied', $withoutRole['response']['status'] === 302
+            && str_starts_with($location, $this->_redirect . '?')
+            && ($query['error'] ?? null) === 'access_denied'
+            && ($query['state'] ?? null) === $withoutRole['flow']['state']
+            && !isset($query['code']));
+        $this->_member->role = 'user';
+        $this->_save($this->_member);
+
         $this->_member->two_factor_application = TwoFactorHelper::Generate();
         $this->_save($this->_member);
-        $flow = $this->_start();
-        $password = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $this->_require('totp-required', ($password['body']['stage'] ?? null) === 'totp');
-        $valid = TwoFactorHelper::Degenerate($this->_member->two_factor_application);
-        $invalidNumber = 0;
-        do {
-            $invalid = str_pad((string)$invalidNumber++, 6, '0', STR_PAD_LEFT);
-        } while (TwoFactorHelper::Verify($this->_member->two_factor_application, $invalid));
-        $bad = $this->_authenticate($flow, ['code' => $invalid]);
-        $this->_check('wrong-totp-rejected', ($bad['body']['error'] ?? null) === 'invalid_grant');
-        $success = $this->_authenticate($flow, ['code' => $valid]);
-        $this->_code($flow, $success);
-        $next = $this->_start();
-        $this->_authenticate($next, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $replay = $this->_authenticate($next, ['code' => $valid]);
-        $this->_check('totp-replay-rejected', ($replay['body']['error'] ?? null) === 'invalid_grant');
+        $withoutMfa = $this->_sessionAuthorize([], $cookie);
+        $this->_check('two-factor-member-without-mfa-must-sign-in', $withoutMfa['login'] && $withoutMfa['cleared'] && !$withoutMfa['code']);
+        $first = $this->_signIn();
+        $code = TwoFactorHelper::Degenerate($this->_member->two_factor_application);
+        $second = $this->_signIn(null, $code, $first['guest']);
+        $withMfa = $second['jwt'] ? $this->_sessionAuthorize([], ['Cookie: cc-jwt=' . $second['jwt']]) : ['code' => null];
+        $this->_check('totp-sign-in-satisfies-mfa', $first['status'] === 206 && $first['jwt'] === null
+            && $second['status'] === 200 && $withMfa['code'] !== null);
         $this->_member->two_factor_application = null;
         $this->_save($this->_member);
+
+        $this->_application->oauth = false;
+        $this->_save($this->_application);
+        $disabled = $this->_sessionAuthorize([], ['Cookie: cc-jwt=' . $second['jwt']]);
+        $this->_check('non-oauth-application-cannot-authorize', $disabled['response']['status'] >= 400
+            && $disabled['response']['status'] < 500 && !$disabled['code']);
+        $this->_application->oauth = true;
+        $this->_save($this->_application);
+    }
+
+    /**
+     * Signs in through the native Auth session API of the issuer application host.
+     * @private
+     * @ignore
+     * @param string|null $password Replacement password for negative checks.
+     * @param string|null $code Second-factor code.
+     * @param string|null $guest Existing guest session token to continue.
+     * @return array{status: int, jwt: string|null, domain: string|null, guest: string|null} Sign-in result.
+     */
+    private function _signIn(?string $password = null, ?string $code = null, ?string $guest = null): array
+    {
+        $headers = ['X-AppName: ' . $this->_application->key, 'X-AppToken: ' . $this->_application->token];
+        if ($guest === null) {
+            $start = $this->_request('POST', '/modules/auth/session/start.json', [], $headers);
+            $guest = $this->_cookie($start, 'cc-jwt')['value'];
+            if ($guest === null) {
+                throw new RuntimeException('The native session could not be started');
+            }
+        }
+        $body = ['login' => $this->_member->email, 'password' => $password ?? $this->_password];
+        if ($code !== null) {
+            $body['code'] = $code;
+        }
+        $login = $this->_request('POST', '/modules/auth/session/login.json', $body, array_merge($headers, ['Cookie: cc-jwt=' . $guest]));
+        $cookie = $login['status'] === 200 ? $this->_cookie($login, 'cc-jwt') : ['value' => null, 'domain' => null];
+        return ['status' => $login['status'], 'jwt' => $cookie['value'], 'domain' => $cookie['domain'], 'guest' => $guest];
+    }
+
+    /**
+     * Returns the value and domain of the last response cookie with the given name.
+     * @private
+     * @ignore
+     * @param array $response HTTP response.
+     * @param string $name Cookie name.
+     * @return array{value: string|null, domain: string|null, cleared: bool} Cookie data.
+     */
+    private function _cookie(array $response, string $name): array
+    {
+        $result = ['value' => null, 'domain' => null, 'cleared' => false];
+        foreach ($response['cookies'] as $cookie) {
+            $parts = array_map('trim', explode(';', $cookie));
+            [$cookieName, $value] = explode('=', array_shift($parts), 2) + [1 => ''];
+            if ($cookieName !== $name) {
+                continue;
+            }
+            $attributes = [];
+            foreach ($parts as $part) {
+                [$key, $attribute] = explode('=', $part, 2) + [1 => ''];
+                $attributes[strtolower($key)] = $attribute;
+            }
+            $cleared = $value === '' || $value === 'deleted' || ($attributes['max-age'] ?? null) === '0';
+            $result = [
+                'value' => $cleared ? null : rawurldecode($value),
+                'domain' => isset($attributes['domain']) ? ltrim(strtolower($attributes['domain']), '.') : null,
+                'cleared' => $cleared
+            ];
+        }
+        return $result;
+    }
+
+    /**
+     * Returns the cookie domain the server is expected to use for the issuer host.
+     * @private
+     * @ignore
+     * @return string Expected cookie domain.
+     */
+    private function _cookieDomain(): string
+    {
+        $host = (string)parse_url($this->_issuer, PHP_URL_HOST);
+        $domain = strtolower(trim((string)AuthModule::Instance()->Config('cookie-domain', '')->GetValue(), ' .'));
+        return $domain !== '' && ($host === $domain || str_ends_with($host, '.' . $domain)) ? $domain : $host;
+    }
+
+    /**
+     * Sends an authorization request with browser cookies and classifies the result.
+     * @private
+     * @ignore
+     * @param array $override Additional or replacement parameters.
+     * @param array $headers Request headers.
+     * @param string|null $issuer Issuer origin, the fixture application host by default.
+     * @return array Response, flow parameters, issued code, sign-in redirect flag and session cookie removal flag.
+     */
+    private function _sessionAuthorize(array $override, array $headers, ?string $issuer = null): array
+    {
+        $verifier = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $flow = ['state' => bin2hex(random_bytes(16)), 'nonce' => bin2hex(random_bytes(16)), 'verifier' => $verifier];
+        $response = $this->_authorize(array_replace([
+            'state' => $flow['state'],
+            'nonce' => $flow['nonce'],
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=')
+        ], $override), $headers, $issuer);
+        $location = $response['headers']['location'] ?? '';
+        parse_str(parse_url($location, PHP_URL_QUERY) ?? '', $query);
+        $code = null;
+        if ($response['status'] === 302 && str_starts_with($location, $this->_redirect . '?')
+            && ($query['state'] ?? null) === $flow['state'] && is_string($query['code'] ?? null)) {
+            $code = $query['code'];
+        }
+        $login = $response['status'] === 302 && str_starts_with($location, $this->_loginOrigin . '/?oauth=');
+        return [
+            'response' => $response,
+            'flow' => $flow,
+            'code' => $code,
+            'login' => $login,
+            'cleared' => $this->_cookie($response, 'cc-jwt')['cleared']
+        ];
+    }
+
+    /**
+     * Signs in, authorizes the fixture client and returns the flow with its code.
+     * @private
+     * @ignore
+     * @return array{flow: array, code: string} Authorization flow and code.
+     */
+    private function _sessionCode(): array
+    {
+        $login = $this->_signIn();
+        $this->_require('native-sign-in', $login['status'] === 200 && $login['jwt'] !== null);
+        $result = $this->_sessionAuthorize([], ['Cookie: cc-jwt=' . $login['jwt']]);
+        $this->_require('registered-redirect-and-state', $result['code'] !== null);
+        return ['flow' => $result['flow'], 'code' => $result['code']];
     }
 
     /**
@@ -490,9 +737,7 @@ class OidcRegression
      */
     private function _revocation(): void
     {
-        $flow = $this->_start();
-        $login = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $code = $this->_code($flow, $login);
+        ['flow' => $flow, 'code' => $code] = $this->_sessionCode();
         $this->_member->blocked = true;
         $this->_save($this->_member);
         $blocked = $this->_token($flow, $code);
@@ -515,45 +760,15 @@ class OidcRegression
     }
 
     /**
-     * Starts a transaction and captures its host-only browser cookie.
-     * @private
-     * @ignore
-     * @return array Transaction parameters and cookie.
-     */
-    private function _start(array $override = []): array
-    {
-        $verifier = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        $state = bin2hex(random_bytes(16));
-        $nonce = bin2hex(random_bytes(16));
-        $response = $this->_authorize(array_replace([
-            'state' => $state,
-            'nonce' => $nonce,
-            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=')
-        ], $override));
-        $location = $response['headers']['location'] ?? '';
-        $cookie = $response['headers']['set-cookie'] ?? '';
-        $parts = parse_url($location);
-        parse_str($parts['query'] ?? '', $query);
-        $cookiePair = explode(';', $cookie, 2)[0];
-        $this->_require('authorization-start', $response['status'] === 302
-            && ($parts['scheme'] ?? '') === 'https'
-            && ($parts['host'] ?? '') === parse_url($this->_issuer, PHP_URL_HOST)
-            && preg_match('/\A[a-f0-9]{48}\z/D', $query['oidc'] ?? '') === 1
-            && str_starts_with($cookiePair, '__Host-oidc-')
-            && str_contains($cookie, '; Secure')
-            && str_contains($cookie, '; HttpOnly')
-            && str_contains($cookie, '; SameSite=Lax'));
-        return ['transaction' => $query['oidc'], 'cookie' => $cookiePair, 'state' => $state, 'nonce' => $nonce, 'verifier' => $verifier];
-    }
-
-    /**
      * Sends an authorization request.
      * @private
      * @ignore
      * @param array $override Additional or replacement parameters.
+     * @param array $headers Additional request headers.
+     * @param string|null $issuer Issuer origin, the fixture application host by default.
      * @return array HTTP response.
      */
-    private function _authorize(array $override = []): array
+    private function _authorize(array $override = [], array $headers = [], ?string $issuer = null): array
     {
         $parameters = array_replace([
             'response_type' => 'code',
@@ -563,50 +778,7 @@ class OidcRegression
             'code_challenge' => str_repeat('a', 43),
             'code_challenge_method' => 'S256'
         ], $override);
-        return $this->_request('GET', '/oauth/authorize?' . http_build_query($parameters));
-    }
-
-    /**
-     * Submits one browser authentication phase as multipart form data.
-     * @private
-     * @ignore
-     * @param array $flow Browser transaction.
-     * @param array $input Credentials for the phase.
-     * @param string|null $cookie Replacement cookie for negative checks.
-     * @return array HTTP response.
-     */
-    private function _authenticate(array $flow, array $input, ?string $cookie = null): array
-    {
-        return $this->_request('POST', '/modules/auth/oidc/authenticate.json', ['transaction' => $flow['transaction']] + $input, [
-            'Origin: ' . $this->_issuer,
-            'Cookie: ' . ($cookie ?? $flow['cookie'])
-        ]);
-    }
-
-    /**
-     * Extracts a code only from the registered redirect with the original state.
-     * @private
-     * @ignore
-     * @param array $flow Browser transaction.
-     * @param array $response Authentication response.
-     * @return string Authorization code.
-     */
-    private function _code(array $flow, array $response): string
-    {
-        $url = $response['body']['redirect'] ?? '';
-        $parts = parse_url($url);
-        parse_str($parts['query'] ?? '', $query);
-        if ($response['status'] !== 200 || ($response['body']['stage'] ?? null) !== 'complete') {
-            fwrite(STDERR, 'OAuth authentication failed: HTTP ' . $response['status']
-                . ', stage ' . ($response['body']['stage'] ?? 'none')
-                . ', error ' . ($response['body']['error'] ?? 'none') . "\n");
-        }
-        $this->_require('registered-redirect-and-state', $response['status'] === 200
-            && ($response['body']['stage'] ?? null) === 'complete'
-            && str_starts_with($url, $this->_redirect . '?')
-            && ($query['state'] ?? null) === $flow['state']
-            && is_string($query['code'] ?? null));
-        return $query['code'];
+        return $this->_request('GET', ($issuer ?? '') . '/oauth/authorize?' . http_build_query($parameters), [], $headers);
     }
 
     /**
@@ -651,7 +823,7 @@ class OidcRegression
      * @private
      * @ignore
      * @param string $method HTTP method.
-     * @param string $path Issuer-relative path.
+     * @param string $path Issuer-relative path or absolute HTTPS URL.
      * @param array|string $body Form or encoded request body.
      * @param array $headers Request headers.
      * @return array Status, JSON body and response headers.
@@ -667,7 +839,15 @@ class OidcRegression
                 throw new RuntimeException('OAuth HTTPS test transport failed');
             }
             $decoded = json_decode($data, true);
-            return ['status' => $status, 'body' => is_array($decoded) ? $decoded : [], 'headers' => $responseHeaders];
+            $cookies = $responseHeaders['set-cookie'] ?? [];
+            $responseHeaders['set-cookie'] = end($cookies) ?: '';
+            return [
+                'status' => $status,
+                'body' => is_array($decoded) ? $decoded : [],
+                'raw' => $data,
+                'headers' => $responseHeaders,
+                'cookies' => $cookies
+            ];
         } finally {
             curl_close($handle);
         }
@@ -678,7 +858,7 @@ class OidcRegression
      * @private
      * @ignore
      * @param string $method HTTP method.
-     * @param string $path Issuer-relative path.
+     * @param string $path Issuer-relative path or absolute HTTPS URL.
      * @param array|string $body Form or encoded request body.
      * @param array $headers Request headers.
      * @param array $responseHeaders Captured response headers.
@@ -691,7 +871,8 @@ class OidcRegression
         array $headers,
         array &$responseHeaders
     ): \CurlHandle {
-        $handle = curl_init($this->_issuer . $path);
+        $url = str_starts_with($path, 'https://') ? $path : $this->_issuer . $path;
+        $handle = curl_init($url);
         if ($handle === false) {
             throw new RuntimeException('Cannot initialize the OAuth test transport');
         }
@@ -708,7 +889,12 @@ class OidcRegression
             CURLOPT_HEADERFUNCTION => static function (\CurlHandle $curl, string $line) use (&$responseHeaders): int {
                 if (str_contains($line, ':')) {
                     [$name, $value] = explode(':', $line, 2);
-                    $responseHeaders[strtolower(trim($name))] = trim($value);
+                    $name = strtolower(trim($name));
+                    if ($name === 'set-cookie') {
+                        $responseHeaders[$name][] = trim($value);
+                    } else {
+                        $responseHeaders[$name] = trim($value);
+                    }
                 }
                 return strlen($line);
             }
@@ -726,7 +912,7 @@ class OidcRegression
             if (!ctype_digit($connect) || (int)$connect < 1 || (int)$connect > 65535) {
                 throw new RuntimeException('Invalid isolated OAuth test port');
             }
-            $options[CURLOPT_CONNECT_TO] = [parse_url($this->_issuer, PHP_URL_HOST) . ':443:127.0.0.1:' . $connect];
+            $options[CURLOPT_CONNECT_TO] = [parse_url($url, PHP_URL_HOST) . ':443:127.0.0.1:' . $connect];
         }
         curl_setopt_array($handle, $options);
         return $handle;
@@ -740,9 +926,7 @@ class OidcRegression
      */
     private function _concurrentExchange(): void
     {
-        $flow = $this->_start();
-        $login = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $code = $this->_code($flow, $login);
+        ['flow' => $flow, 'code' => $code] = $this->_sessionCode();
         $body = http_build_query($this->_tokenParameters($flow, $code));
         $firstHeaders = [];
         $secondHeaders = [];
@@ -800,10 +984,8 @@ class OidcRegression
         }
         $this->_member->two_factor = true;
         $this->_save($this->_member);
-        $flow = $this->_start();
-        $result = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $this->_check('disabled-smtp-fails-closed', $result['status'] === 500
-            && ($result['body']['error'] ?? null) === 'server_error');
+        $result = $this->_signIn();
+        $this->_check('disabled-smtp-fails-closed', $result['status'] === 400 && $result['jwt'] === null);
         $this->_member->two_factor = false;
         $this->_save($this->_member);
     }
@@ -834,36 +1016,15 @@ class OidcRegression
 
         $this->_member->two_factor = true;
         $this->_save($this->_member);
-        $flow = $this->_start();
-        $password = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $this->_require('email-factor-required', ($password['body']['stage'] ?? null) === 'email');
+        $first = $this->_signIn();
+        $this->_require('email-factor-required', $first['status'] === 206 && $first['jwt'] === null);
         $code = $this->_mailCode($mailbox);
         $incorrect = $code === '000000' ? '000001' : '000000';
-        $wrong = $this->_authenticate($flow, ['code' => $incorrect]);
-        $this->_check('wrong-email-code-rejected', ($wrong['body']['error'] ?? null) === 'invalid_grant');
-        $complete = $this->_authenticate($flow, ['code' => $code]);
-        $this->_code($flow, $complete);
-        $replay = $this->_authenticate($flow, ['code' => $code]);
-        $this->_check('email-code-single-use', ($replay['body']['error'] ?? null) === 'invalid_request');
-
-        $this->_member->two_factor_application = TwoFactorHelper::Generate();
-        $this->_save($this->_member);
-        $flow = $this->_start();
-        $password = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $this->_require('combined-totp-first', ($password['body']['stage'] ?? null) === 'totp');
-        $totp = TwoFactorHelper::Degenerate($this->_member->two_factor_application);
-        $secondFactor = $this->_authenticate($flow, ['code' => $totp]);
-        $this->_require('combined-email-second', ($secondFactor['body']['stage'] ?? null) === 'email');
-        $code = $this->_mailCode($mailbox);
-        $complete = $this->_authenticate($flow, ['code' => $code]);
-        $this->_code($flow, $complete);
-        $beforeReplay = count(file($mailbox, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
-        $replayFlow = $this->_start();
-        $this->_authenticate($replayFlow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $replay = $this->_authenticate($replayFlow, ['code' => $totp]);
-        $afterReplay = count(file($mailbox, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES));
-        $this->_check('combined-totp-replay-does-not-send-email',
-            ($replay['body']['error'] ?? null) === 'invalid_grant' && $beforeReplay === $afterReplay);
+        $wrong = $this->_signIn(null, $incorrect, $first['guest']);
+        $this->_check('wrong-email-code-rejected', $wrong['status'] === 403 && $wrong['jwt'] === null);
+        $complete = $this->_signIn(null, $code, $first['guest']);
+        $authorized = $complete['jwt'] ? $this->_sessionAuthorize([], ['Cookie: cc-jwt=' . $complete['jwt']]) : ['code' => null];
+        $this->_check('email-factor-sign-in-satisfies-mfa', $complete['status'] === 200 && $authorized['code'] !== null);
         $this->_member->two_factor_application = null;
         $this->_member->two_factor = false;
         $this->_save($this->_member);
@@ -899,9 +1060,7 @@ class OidcRegression
      */
     private function _expiration(): void
     {
-        $flow = $this->_start();
-        $login = $this->_authenticate($flow, ['login' => $this->_member->email, 'password' => $this->_password]);
-        $code = $this->_code($flow, $login);
+        ['flow' => $flow, 'code' => $code] = $this->_sessionCode();
         sleep(122);
         $expired = $this->_token($flow, $code);
         $this->_check('expired-authorization-code-rejected', ($expired['body']['error'] ?? null) === 'invalid_grant');
@@ -960,12 +1119,17 @@ class OidcRegression
      */
     private function _cleanup(): void
     {
+        if ($this->_member && $this->_member->token) {
+            foreach (Sessions::LoadByMember($this->_member->token) ?? [] as $session) {
+                $session->Delete();
+            }
+        }
         if ($this->_client && $this->_client->id) {
             if ($this->_client->Delete() !== true) {
                 throw new RuntimeException('Cannot remove the OAuth client fixture');
             }
         }
-        foreach ([$this->_notice, $this->_member, $this->_application, $this->_admin] as $row) {
+        foreach ([$this->_notice, $this->_member, $this->_application, $this->_foreign, $this->_admin] as $row) {
             if ($row && $row->id && $row->Delete() !== true) {
                 throw new RuntimeException('Cannot remove an OAuth fixture');
             }

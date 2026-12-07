@@ -1,12 +1,12 @@
 
 
+cookie-domain: ""
 routes: include(auth-routes.yaml)
 
 profile:
   application: auth-profile
 
 oidc:
-  issuer: ""
   private-key: ""
   encryption-key: ""
   trusted-proxies: []

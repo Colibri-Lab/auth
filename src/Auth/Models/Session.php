@@ -10,6 +10,7 @@ use Colibri\Common\RandomizationHelper;
 use Firebase\JWT\JWT;
 use Colibri\App;
 use Colibri\Utils\Cache\Mem;
+use App\Modules\Auth\Module;
 
 /**
  * Представление строки в таблице в хранилище Сессии
@@ -26,6 +27,7 @@ use Colibri\Utils\Cache\Mem;
  * @property string $token Токен сессии (JWT)
  * @property int $expires Время жизни
  * @property string $secret Секретный ключ
+ * @property bool|null $mfa Пройдена многофакторная проверка
  * endregion Properties;
  */
 class Session extends BaseModelDataRow
@@ -57,6 +59,7 @@ class Session extends BaseModelDataRow
 			'token' => ['type' => 'string', 'maxLength' => 8192, ],
 			'expires' => ['type' => 'integer', ],
 			'secret' => ['type' => 'string', 'maxLength' => 32, ],
+			'mfa' => [ 'oneOf' => [ [ 'type' => 'null'], ['type' => ['boolean','number'], 'enum' => [true, false, 0, 1],] ] ],
 			# endregion SchemaProperties;
 
         ]
@@ -100,6 +103,10 @@ class Session extends BaseModelDataRow
     {
         $ret = parent::_typeExchange($mode, $property, $value);
         if ($mode === 'set' && in_array($property, ['sessions_member', 'sessions_secret', 'sessions_key'])) {
+            if ($property === 'sessions_member') {
+                // A new sign-in has not passed MFA until the sign-in path states otherwise.
+                $this->_data['sessions_mfa'] = 0;
+            }
             $this->_generateToken(true);
         }
         return $ret;
@@ -140,10 +147,20 @@ class Session extends BaseModelDataRow
         return $arr;
     }
 
+    /**
+     * Builds the session cookie for the configured cookie domain or, when it does not cover the request host, for the request host.
+     * @public
+     * @param bool $secure Whether the cookie is sent only over HTTPS.
+     * @return object Cookie definition.
+     */
     public function GenerateCookie(bool $secure = true): object
     {
-        // $this->expires
-        return (object) ['name' => 'cc-jwt', 'value' => $this->token, 'expire' => time() + 365 * 86400, 'domain' => App::$request->host, 'path' => '/', 'secure' => $secure];
+        $host = strtolower((string)App::$request->host);
+        $domain = strtolower(trim((string)Module::Instance()->Config('cookie-domain', '')->GetValue(), " ."));
+        if ($domain === '' || ($host !== $domain && !str_ends_with($host, '.' . $domain))) {
+            $domain = $host;
+        }
+        return (object) ['name' => 'cc-jwt', 'value' => $this->token, 'expire' => time() + 365 * 86400, 'domain' => $domain, 'path' => '/', 'secure' => $secure];
     }
 
 }

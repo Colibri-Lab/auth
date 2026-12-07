@@ -106,6 +106,9 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
 
         const settings = await this._store.AsyncQuery('auth.profile');
         this._app_token = settings?.token || null;
+        if (settings?.oauth) {
+            this._useOAuthApplication(settings.oauth);
+        }
         this._currentLang = settings?.lang?.name || null;
         const cookieName = settings?.['lang-cookie-name'];
         if (cookieName && this._currentLang && !Colibri.Common.Cookie.Get(cookieName)) {
@@ -129,13 +132,38 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
     }
 
     /**
+     * Signs in through the OAuth 2.0 client's application host and returns to the authorization request once a member is signed in
+     * @private
+     * @ignore
+     * @param {Object} oauth - application key, token, host and authorize URL resolved by the server
+     * @returns {void}
+     */
+    _useOAuthApplication(oauth) {
+        this._app_token = oauth.token;
+        this.remoteDomain = oauth.domain;
+        this._session.remoteDomain = oauth.domain;
+        this._members.remoteDomain = oauth.domain;
+        this._app.remoteDomain = oauth.domain;
+        this._store.AddPathHandler('auth.session', (session) => {
+            if (session?.member) {
+                location.replace(oauth.authorize);
+            }
+        });
+    }
+
+    /**
      * Loads the standalone profile site settings
      * @public
      * @async
      * @returns {Promise<Object>} - resolves with the response whose result contains the profile settings
      */
     ProfileSettings() {
-        return this.Call('Profile', 'Settings', {_requestMethod: 'get'}, {'DeviceId': App.Device.id});
+        const params = {_requestMethod: 'get'};
+        const oauth = new URLSearchParams(location.search).get('oauth');
+        if (oauth) {
+            params.oauth = oauth;
+        }
+        return this.Call('Profile', 'Settings', params, {'DeviceId': App.Device.id});
     }
 
     /**
@@ -342,17 +370,6 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
      */
     RotateSecret(id) {
         return this.Call('OidcAdmin', 'RotateSecret', {id: id});
-    }
-
-    /**
-     * Advances an OAuth browser authentication challenge.
-     * @public
-     * @async
-     * @param {Object} params Transaction and current credentials.
-     * @returns {Promise<Object>} The next challenge or client redirect.
-     */
-    Authenticate(params) {
-        return this.Call('Oidc', 'Authenticate', params, {'Colibri-Language': this.useLanguage});
     }
 
     /**

@@ -1741,6 +1741,88 @@ applications:
         it: ""
         hy: ""
       tag: []
+    native:
+      desc:
+        ru: Нативный вход
+        en: Native sign-in
+        it: Accesso nativo
+        hy: Բնիկ մուտք
+        es: Inicio de sesión nativo
+        kk: Нативті кіру
+        uz: Mahalliy kirish
+        cz: Nativní přihlášení
+        de: Native Anmeldung
+        tr: Yerel oturum açma
+        zh: 原生登录
+        fa: ورود بومی
+      note:
+        ru: Приложение может обращаться к Auth напрямую по ключу и токену приложения
+        en: The application can call Auth directly with its key and token
+        it: L&#39;applicazione può chiamare Auth direttamente con la propria chiave e il proprio token
+        hy: Հավելվածը կարող է ուղղակիորեն դիմել Auth-ին իր բանալիով և նշանով
+        es: La aplicación puede llamar a Auth directamente con su clave y token
+        kk: Қолданба Auth-қа өз кілті мен токені арқылы тікелей жүгіне алады
+        uz: Ilova Auth ga o‘z kaliti va tokeni bilan to‘g‘ridan-to‘g‘ri murojaat qila oladi
+        cz: Aplikace může volat Auth přímo pomocí svého klíče a tokenu
+        de: Die Anwendung kann Auth direkt mit ihrem Schlüssel und Token aufrufen
+        tr: Uygulama Auth&#39;u kendi anahtarı ve belirteciyle doğrudan çağırabilir
+        zh: 应用可以使用自己的密钥和令牌直接调用 Auth
+        fa: برنامه می‌تواند با کلید و توکن خود مستقیماً Auth را فراخوانی کند
+      type: bool
+      component: Colibri.UI.Forms.Checkbox
+      class: bool
+      default: "true"
+      params:
+        required: false
+        enabled: true
+        canbeempty: true
+        readonly: false
+        list: true
+        template: false
+      attrs:
+        inputWidth: ""
+      group: window
+    oauth:
+      desc:
+        ru: Вход через OAuth 2.0
+        en: OAuth 2.0 sign-in
+        it: Accesso OAuth 2.0
+        hy: OAuth 2.0 մուտք
+        es: Inicio de sesión OAuth 2.0
+        kk: OAuth 2.0 арқылы кіру
+        uz: OAuth 2.0 orqali kirish
+        cz: Přihlášení přes OAuth 2.0
+        de: OAuth 2.0-Anmeldung
+        tr: OAuth 2.0 ile oturum açma
+        zh: OAuth 2.0 登录
+        fa: ورود با OAuth 2.0
+      note:
+        ru: Приложение можно выбрать для клиентов OpenID Connect
+        en: The application can be selected for OpenID Connect clients
+        it: L&#39;applicazione può essere selezionata per i client OpenID Connect
+        hy: Հավելվածը կարելի է ընտրել OpenID Connect հաճախորդների համար
+        es: La aplicación se puede seleccionar para clientes OpenID Connect
+        kk: Қолданбаны OpenID Connect клиенттері үшін таңдауға болады
+        uz: Ilovani OpenID Connect mijozlari uchun tanlash mumkin
+        cz: Aplikaci lze vybrat pro klienty OpenID Connect
+        de: Die Anwendung kann für OpenID-Connect-Clients ausgewählt werden
+        tr: Uygulama OpenID Connect istemcileri için seçilebilir
+        zh: 可以为 OpenID Connect 客户端选择此应用
+        fa: این برنامه را می‌توان برای سرویس‌گیرنده‌های OpenID Connect انتخاب کرد
+      type: bool
+      component: Colibri.UI.Forms.Checkbox
+      class: bool
+      default: "false"
+      params:
+        required: false
+        enabled: true
+        canbeempty: true
+        readonly: false
+        list: true
+        template: false
+      attrs:
+        inputWidth: ""
+      group: window
   indices:
     applications_token_idx:
       fields:
@@ -1939,6 +2021,47 @@ sessions:
         code: ""
         mask: ""
         generator: ""
+    mfa:
+      desc:
+        ru: Пройдена многофакторная проверка
+        en: Multi-factor verified
+        it: Verifica multifattore superata
+        hy: Բազմագործոն ստուգումն անցել է
+        es: Verificación multifactor superada
+        kk: Көпфакторлы тексеруден өтті
+        uz: Ko‘p faktorli tekshiruvdan o‘tgan
+        cz: Vícefaktorové ověření dokončeno
+        de: Mehrfaktorprüfung bestanden
+        tr: Çok faktörlü doğrulama tamamlandı
+        zh: 已通过多因素验证
+        fa: احراز هویت چندعاملی انجام شد
+      note:
+        ru: Сессия создана после проверки всех настроенных вторых факторов
+        en: The session was created after all configured second factors were verified
+        it: La sessione è stata creata dopo la verifica di tutti i secondi fattori configurati
+        hy: Սեսիան ստեղծվել է բոլոր կարգավորված երկրորդ գործոնների ստուգումից հետո
+        es: La sesión se creó tras verificar todos los segundos factores configurados
+        kk: Сессия барлық бапталған екінші факторлар тексерілгеннен кейін жасалды
+        uz: Sessiya barcha sozlangan ikkinchi omillar tekshirilgandan keyin yaratildi
+        cz: Relace byla vytvořena po ověření všech nastavených druhých faktorů
+        de: Die Sitzung wurde nach Prüfung aller eingerichteten zweiten Faktoren erstellt
+        tr: Oturum, yapılandırılmış tüm ikinci faktörler doğrulandıktan sonra oluşturuldu
+        zh: 会话在验证所有已配置的第二因素后创建
+        fa: نشست پس از تأیید همه عامل‌های دوم پیکربندی‌شده ایجاد شد
+      type: bool
+      component: Colibri.UI.Forms.Checkbox
+      class: bool
+      default: "false"
+      params:
+        required: false
+        enabled: true
+        canbeempty: true
+        readonly: false
+        list: true
+        template: false
+      attrs:
+        inputWidth: ""
+      group: window
   indices:
     sessions_member_idx:
       fields:
@@ -4543,7 +4666,7 @@ oidc_clients:
           group: ""
           order: ""
           limit: ~
-          filter: ""
+          filter: "{oauth}=1"
           depends: ""
           controller:
             module: Manage

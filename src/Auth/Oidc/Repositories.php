@@ -3,6 +3,8 @@
 namespace App\Modules\Auth\Oidc;
 
 use App\Modules\Auth\Models\Members;
+use App\Modules\Auth\Models\Application;
+use App\Modules\Auth\Models\OidcClient;
 use App\Modules\Auth\Models\OidcClients;
 use League\OAuth2\Server\Entities\AccessTokenEntityInterface;
 use League\OAuth2\Server\Entities\AuthCodeEntityInterface;
@@ -65,14 +67,24 @@ class Repositories implements
     private bool $_codeConsumed = false;
 
     /**
+     * OAuth 2.0 application of the issuer host.
+     * @var Application
+     * @private
+     * @ignore
+     */
+    private Application $_application;
+
+    /**
      * Creates request-scoped repository adapters.
      * @public
      * @param \Memcached $cache Shared Memcached connection.
-     * @param string $issuer Configured issuer URL.
+     * @param string $issuer Issuer URL of the application host.
+     * @param Application $application OAuth 2.0 application of the issuer host.
      */
-    public function __construct(\Memcached $cache, string $issuer)
+    public function __construct(\Memcached $cache, string $issuer, Application $application)
     {
         $this->_cache = $cache;
+        $this->_application = $application;
         $this->_prefix = 'oidc:' . substr(hash('sha256', $issuer), 0, 20) . ':';
     }
 
@@ -84,11 +96,8 @@ class Repositories implements
      */
     public function getClientEntity(string $clientIdentifier): ?ClientEntityInterface
     {
-        $client = OidcClients::LoadByClientId($clientIdentifier);
-        if (!$client || !$client->enabled || !$client->HasSecret()) {
-            return null;
-        }
-        return new Client($client);
+        $client = $this->_registration($clientIdentifier);
+        return $client ? new Client($client) : null;
     }
 
     /**
@@ -101,10 +110,8 @@ class Repositories implements
      */
     public function validateClient(string $clientIdentifier, ?string $clientSecret, ?string $grantType): bool
     {
-        $client = OidcClients::LoadByClientId($clientIdentifier);
+        $client = $this->_registration($clientIdentifier);
         return $client
-            && $client->enabled
-            && $client->HasSecret()
             && is_string($clientSecret)
             && $grantType === 'authorization_code'
             && $client->VerifySecret($clientSecret);
@@ -320,6 +327,22 @@ class Repositories implements
     }
 
     /**
+     * Loads an available client registered for the issuer application.
+     * @private
+     * @ignore
+     * @param string $clientIdentifier OAuth client ID.
+     * @return OidcClient|null Client or null when it belongs to another application or is unavailable.
+     */
+    private function _registration(string $clientIdentifier): ?OidcClient
+    {
+        $client = OidcClients::LoadByClientId($clientIdentifier);
+        if (!$client || !$client->IsAvailable() || (int)$client->application->id !== (int)$this->_application->id) {
+            return null;
+        }
+        return $client;
+    }
+
+    /**
      * Rechecks the current client, member and application role before issuing a token.
      * @private
      * @ignore
@@ -334,7 +357,7 @@ class Repositories implements
             throw OAuthServerException::invalidGrant('The member is unavailable');
         }
         $member = Members::LoadById((int)$identifier);
-        $registration = OidcClients::LoadByClientId($client->getIdentifier());
+        $registration = $this->_registration($client->getIdentifier());
         if (!$member || !$registration || !$registration->AllowsMember($member)) {
             throw OAuthServerException::invalidGrant('The member is unavailable');
         }

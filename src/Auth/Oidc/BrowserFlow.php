@@ -2,17 +2,17 @@
 
 namespace App\Modules\Auth\Oidc;
 
-use App\Modules\Auth\Models\Confirmation;
-use App\Modules\Auth\Models\Confirmations;
 use App\Modules\Auth\Models\Member;
 use App\Modules\Auth\Models\Members;
 use App\Modules\Auth\Models\OidcClients;
+use App\Modules\Auth\Models\Session;
+use App\Modules\Auth\Module;
 use Colibri\App;
-use Colibri\Common\TwoFactorHelper;
 use League\OAuth2\Server\Exception\OAuthServerException;
+use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 
 /**
- * Authenticates a browser-bound authorization request independently of Auth sessions.
+ * Completes a browser authorization request with the shared Auth session or sends the browser to the Auth sign-in form.
  * @class
  * @memberof App\Modules\Auth\Oidc
  * @extends Object
@@ -20,16 +20,10 @@ use League\OAuth2\Server\Exception\OAuthServerException;
 class BrowserFlow
 {
     /**
-     * Maximum lifetime of an authorization interaction in seconds.
+     * Rate-limit window for authorization requests in seconds.
      * @const int
      */
     public const Lifetime = 600;
-
-    /**
-     * Dummy hash used when a login does not identify a member.
-     * @const string
-     */
-    private const DummyHash = '$argon2id$v=19$m=65536,t=4,p=1$bDdaUThRMHh4YzFORXVYWA$6GJXKAqehclsg0N7xKVbpF9af3HD4E0FYwLacIr0ADU';
 
     /**
      * Provider and shared authorization state.
@@ -48,7 +42,7 @@ class BrowserFlow
     private string $_prefix;
 
     /**
-     * Creates a flow for the configured provider.
+     * Creates a flow for the issuer provider.
      * @public
      * @param Provider $provider OAuth provider.
      */
@@ -59,276 +53,105 @@ class BrowserFlow
     }
 
     /**
-     * Validates a client request and binds it to a new browser cookie.
+     * Validates a client request and completes it with the signed-in session or requests a new sign-in.
      * @public
      * @param array $parameters Authorization query parameters.
-     * @return array{transaction: string, cookie: string} Browser transaction and cookie value.
+     * @param Session|null $session Signed-in Auth session of the browser.
+     * @return array{stage: string, redirect: string, method?: string, fields?: array<string, string>, signout?: bool} Client response or sign-in redirect.
+     * @throws OAuthServerException When the request is invalid or the member may not use the client.
      */
-    public function Begin(array $parameters): array
+    public function Begin(array $parameters, ?Session $session = null): array
     {
         $this->_rate('start:' . $this->_provider->ClientAddress(), 100, self::Lifetime);
-        $this->_provider->ValidateAuthorization($parameters);
+        $request = $this->_provider->ValidateAuthorization($parameters);
 
-        $transaction = bin2hex(random_bytes(24));
-        $cookie = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
-        $state = [
-            'parameters' => $parameters,
-            'cookie' => $this->_provider->Fingerprint($cookie),
-            'expires' => time() + self::Lifetime,
-            'phase' => 'password'
-        ];
-        if (!$this->_provider->Cache()->add($this->_stateKey($transaction), $state, self::Lifetime)) {
-            throw OAuthServerException::serverError('Authorization state is unavailable');
+        $member = $session && $session->member ? Members::LoadByToken((string)$session->member) : null;
+        if (!$member || $member->blocked) {
+            return $this->_signIn($parameters, $session !== null);
         }
-        return ['transaction' => $transaction, 'cookie' => $cookie];
+        if (($parameters['prompt'] ?? '') === 'login' || ($this->_requiresMfa($member) && !$session->mfa)) {
+            return $this->_signIn($parameters, true);
+        }
+        $client = OidcClients::LoadByClientId((string)$parameters['client_id']);
+        if (!$client || !$client->AllowsMember($member)) {
+            $this->_provider->DenyAuthorization($request, $member);
+        }
+        return $this->_issue($parameters, $request, $member);
     }
 
     /**
-     * Returns the host-only cookie name for one authorization interaction.
+     * Builds the Auth profile sign-in URL that returns to this authorization request.
+     * @public
+     * @param array $parameters Authorization query parameters.
+     * @return string Profile sign-in URL.
+     * @throws OAuthServerException When the profile host is not configured.
+     */
+    public function SignInUrl(array $parameters): string
+    {
+        $hosts = App::$config->Query('hosts.domains.' . Module::ProfileDomainKey, [])->AsArray();
+        $host = is_array($hosts) ? ($hosts[0] ?? null) : $hosts;
+        if (!is_string($host) || !preg_match('~\A[a-z0-9][a-z0-9._-]*\z~D', $host)) {
+            throw OAuthServerException::serverError('The Auth profile host is not configured');
+        }
+        return 'https://' . $host . '/?oauth=' . rawurlencode(self::ReturnQuery($parameters));
+    }
+
+    /**
+     * Returns the authorization query without parameters that would force another sign-in after returning.
      * @public
      * @static
-     * @param string $transaction Transaction identifier.
-     * @return string Cookie name.
+     * @param array $parameters Authorization query parameters.
+     * @return string URL-encoded query.
      */
-    public static function CookieName(string $transaction): string
+    public static function ReturnQuery(array $parameters): string
     {
-        if (!preg_match('/\A[a-f0-9]{48}\z/D', $transaction)) {
-            throw OAuthServerException::invalidRequest('transaction');
-        }
-        return '__Host-oidc-' . $transaction;
+        unset($parameters['prompt'], $parameters['max_age']);
+        return http_build_query($parameters, '', '&', PHP_QUERY_RFC3986);
     }
 
     /**
-     * Verifies one login factor and advances or completes the authorization.
-     * @public
-     * @param string $transaction Browser transaction identifier.
-     * @param string $cookie Host-only cookie value.
-     * @param array $input Credentials for the current phase.
-     * @return array{stage: string, redirect?: string, method?: string, fields?: array<string, string>} Next phase or client redirect.
-     */
-    public function Authenticate(string $transaction, string $cookie, array $input): array
-    {
-        self::CookieName($transaction);
-        if (!preg_match('/\A[A-Za-z0-9_-]{43}\z/D', $cookie)) {
-            throw OAuthServerException::invalidRequest('transaction');
-        }
-        $this->_rate('attempt-ip:' . $this->_provider->ClientAddress(), 80, 900);
-        $lock = $this->_prefix . 'lock:' . $transaction;
-        if (!$this->_provider->Cache()->add($lock, 1, self::Lifetime)) {
-            if ($this->_provider->Cache()->getResultCode() === \Memcached::RES_NOTSTORED) {
-                throw new OAuthServerException('An authentication request is already in progress', 3, 'invalid_request', 409);
-            }
-            throw OAuthServerException::serverError('Authorization state is unavailable');
-        }
-
-        try {
-            $state = $this->_load($transaction, $cookie);
-            $this->_rate('attempt-transaction:' . $transaction, 10, self::Lifetime);
-            if ($state['phase'] === 'password') {
-                $member = $this->_password($input, $state);
-                $state['member'] = $member->id;
-                $state['fingerprint'] = $this->_memberFingerprint($member);
-                if ($member->two_factor_application) {
-                    $state['phase'] = 'totp';
-                } elseif ($member->two_factor) {
-                    $state = $this->_email($transaction, $state, $member);
-                } else {
-                    return $this->_complete($transaction, $state, $member);
-                }
-            } else {
-                $member = $this->_currentMember($state);
-                $this->_rate('attempt-member:' . $member->id, 10, 900);
-                $code = $input['code'] ?? null;
-                if (!is_string($code) || !preg_match('/\A[0-9]{6}\z/D', $code)) {
-                    throw OAuthServerException::invalidCredentials();
-                }
-                if ($state['phase'] === 'totp') {
-                    if (!TwoFactorHelper::Verify((string)$member->two_factor_application, $code)) {
-                        throw OAuthServerException::invalidCredentials();
-                    }
-                    $this->_consumeTotp($member, $code);
-                    if ($member->two_factor) {
-                        $state = $this->_email($transaction, $state, $member);
-                    }
-                    if (!$member->two_factor) {
-                        return $this->_complete($transaction, $state, $member);
-                    }
-                } elseif ($state['phase'] === 'email') {
-                    $expected = $state['email_hash'] ?? '';
-                    $actual = $this->_provider->Fingerprint($transaction . ':' . $code);
-                    if (($state['email_expires'] ?? 0) <= time()
-                        || !is_string($expected)
-                        || !hash_equals($expected, $actual)) {
-                        throw OAuthServerException::invalidCredentials();
-                    }
-                    return $this->_complete($transaction, $state, $member);
-                } else {
-                    throw OAuthServerException::invalidRequest('transaction');
-                }
-            }
-
-            $this->_save($transaction, $state);
-            return ['stage' => $state['phase']];
-        } finally {
-            if (!$this->_provider->Cache()->delete($lock)
-                && $this->_provider->Cache()->getResultCode() !== \Memcached::RES_NOTFOUND) {
-                throw OAuthServerException::serverError('Authorization state is unavailable');
-            }
-        }
-    }
-
-    /**
-     * Checks the submitted password and current application access.
+     * Returns a sign-in redirect and whether the current shared session must be signed out first.
      * @private
      * @ignore
-     * @param array $input Browser credentials.
-     * @param array $state Authorization transaction.
-     * @return Member Authenticated member.
+     * @param array $parameters Authorization query parameters.
+     * @param bool $signOut Whether the current session must be signed out.
+     * @return array{stage: string, redirect: string, signout: bool} Sign-in redirect.
      */
-    private function _password(array $input, array $state): Member
+    private function _signIn(array $parameters, bool $signOut): array
     {
-        $login = $input['login'] ?? null;
-        $password = $input['password'] ?? null;
-        if (!is_string($login) || trim($login) === '' || strlen($login) > 256
-            || !is_string($password) || $password === '' || strlen($password) > 4096) {
-            throw OAuthServerException::invalidCredentials();
-        }
-        $this->_rate('attempt-login:' . mb_strtolower(trim($login)), 10, 900);
-        $member = Members::LoadByLogin($login) ?? Members::LoadByEmail($login) ?? Members::LoadByPhone($login);
-        if (!$member) {
-            password_verify($password, self::DummyHash);
-            throw OAuthServerException::invalidCredentials();
-        }
-        $valid = $member->Authorize($password);
-        $client = OidcClients::LoadByClientId($state['parameters']['client_id']);
-        if (!$valid || !$client || !$client->AllowsMember($member)) {
-            throw OAuthServerException::invalidCredentials();
-        }
-        return $member;
+        return ['stage' => 'login', 'redirect' => $this->SignInUrl($parameters), 'signout' => $signOut];
     }
 
     /**
-     * Rechecks member status, credentials, MFA configuration and application role.
+     * Checks whether the issuer application requires a verified second factor for the member.
      * @private
      * @ignore
-     * @param array $state Authorization transaction.
-     * @return Member Current authorized member.
+     * @param Member $member Signed-in member.
+     * @return bool Whether MFA is required.
      */
-    private function _currentMember(array $state): Member
+    private function _requiresMfa(Member $member): bool
     {
-        $member = Members::LoadById((int)($state['member'] ?? 0));
-        $client = OidcClients::LoadByClientId($state['parameters']['client_id']);
-        if (!$member || !$client || !$client->AllowsMember($member)
-            || !is_string($state['fingerprint'] ?? null)
-            || !hash_equals($state['fingerprint'], $this->_memberFingerprint($member))) {
-            throw OAuthServerException::accessDenied('Authentication must be started again');
-        }
-        return $member;
+        $params = $this->_provider->Application()->params;
+        return (bool)($params?->askforemail && ($member->two_factor || $member->two_factor_application));
     }
 
     /**
-     * Fingerprints security-sensitive member state without storing its values.
+     * Issues an authorization code for an authenticated member.
      * @private
      * @ignore
-     * @param Member $member Member being authenticated.
-     * @return string Fingerprint of the current credentials and factors.
-     */
-    private function _memberFingerprint(Member $member): string
-    {
-        return $this->_provider->Fingerprint(json_encode([
-            $member->token,
-            $member->password,
-            $member->email,
-            $member->email_confirmed,
-            $member->two_factor,
-            $member->two_factor_application
-        ], JSON_THROW_ON_ERROR));
-    }
-
-    /**
-     * Sends a transaction-specific email code using the configured SMTP service.
-     * @private
-     * @ignore
-     * @param string $transaction Transaction identifier.
-     * @param array $state Authorization transaction.
-     * @param Member $member Member receiving the code.
-     * @return array Updated transaction.
-     */
-    private function _email(string $transaction, array $state, Member $member): array
-    {
-        if (!filter_var($member->email, FILTER_VALIDATE_EMAIL)) {
-            throw OAuthServerException::serverError('Email authentication is unavailable');
-        }
-        $tools = App::$moduleManager->{'tools'};
-        if (!$tools) {
-            throw OAuthServerException::serverError('Email authentication is unavailable');
-        }
-        $smtp = $tools->Config('smtp', [])->ToArray();
-        if (
-            ($smtp['enabled'] ?? false) !== true
-            || !is_string($smtp['host'] ?? null)
-            || trim($smtp['host']) === ''
-            || !in_array(strtolower((string)($smtp['secure'] ?? '')), ['tls', 'ssl'], true)
-        ) {
-            throw OAuthServerException::serverError('Email authentication is unavailable');
-        }
-        $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $confirmation = Confirmations::LoadEmpty();
-        $confirmation->property = Confirmation::PropertyLogin;
-        $confirmation->member = $member->token;
-        $confirmation->code = $code;
-        if (!$confirmation->Send()) {
-            throw OAuthServerException::serverError('Email authentication is unavailable');
-        }
-        $state['phase'] = 'email';
-        $state['email_hash'] = $this->_provider->Fingerprint($transaction . ':' . $code);
-        $state['email_expires'] = min($state['expires'], time() + 300);
-        return $state;
-    }
-
-    /**
-     * Prevents one TOTP value from completing multiple OAuth interactions.
-     * @private
-     * @ignore
-     * @param Member $member Authenticated member.
-     * @param string $code Verified TOTP value.
-     * @return void
-     */
-    private function _consumeTotp(Member $member, string $code): void
-    {
-        $key = $this->_prefix . 'totp:' . $this->_provider->Fingerprint($member->id . ':' . $code);
-        if (!$this->_provider->Cache()->add($key, 1, 90)) {
-            if ($this->_provider->Cache()->getResultCode() === \Memcached::RES_NOTSTORED) {
-                throw OAuthServerException::invalidCredentials();
-            }
-            throw OAuthServerException::serverError('Authorization state is unavailable');
-        }
-    }
-
-    /**
-     * Consumes the interaction before issuing a code to the registered redirect.
-     * @private
-     * @ignore
-     * @param string $transaction Transaction identifier.
-     * @param array $state Authorization transaction.
+     * @param array $parameters Validated authorization parameters.
+     * @param AuthorizationRequestInterface $request Validated library request.
      * @param Member $member Authenticated member.
      * @return array{stage: string, redirect: string, method?: string, fields?: array<string, string>} Completed authorization.
      */
-    private function _complete(string $transaction, array $state, Member $member): array
+    private function _issue(array $parameters, AuthorizationRequestInterface $request, Member $member): array
     {
-        $request = $this->_provider->ValidateAuthorization($state['parameters']);
-        if (!$this->_provider->Cache()->delete($this->_stateKey($transaction))) {
-            if ($this->_provider->Cache()->getResultCode() === \Memcached::RES_NOTFOUND) {
-                throw OAuthServerException::invalidRequest('transaction');
-            }
-            throw OAuthServerException::serverError('Authorization state is unavailable');
-        }
         $response = $this->_provider->CompleteAuthorization($request, $member);
         $redirect = $response->getHeaderLine('Location');
         if ($response->getStatusCode() !== 302 || $redirect === '') {
             throw OAuthServerException::serverError('Authorization redirect is unavailable');
         }
-        if (($state['parameters']['response_mode'] ?? 'query') === 'form_post') {
+        if (($parameters['response_mode'] ?? 'query') === 'form_post') {
             parse_str((string)parse_url($redirect, PHP_URL_QUERY), $query);
             $fields = [];
             foreach (['code', 'state'] as $name) {
@@ -341,65 +164,12 @@ class BrowserFlow
             }
             return [
                 'stage' => 'complete',
-                'redirect' => (string)$state['parameters']['redirect_uri'],
+                'redirect' => (string)$parameters['redirect_uri'],
                 'method' => 'post',
                 'fields' => $fields
             ];
         }
         return ['stage' => 'complete', 'redirect' => $redirect];
-    }
-
-    /**
-     * Loads and verifies a browser-bound transaction.
-     * @private
-     * @ignore
-     * @param string $transaction Transaction identifier.
-     * @param string $cookie Browser cookie.
-     * @return array Valid transaction state.
-     */
-    private function _load(string $transaction, string $cookie): array
-    {
-        $state = $this->_provider->Cache()->get($this->_stateKey($transaction));
-        if ($state === false && $this->_provider->Cache()->getResultCode() !== \Memcached::RES_NOTFOUND) {
-            throw OAuthServerException::serverError('Authorization state is unavailable');
-        }
-        if (!is_array($state) || !is_string($state['cookie'] ?? null)
-            || !hash_equals($state['cookie'], $this->_provider->Fingerprint($cookie))
-            || ($state['expires'] ?? 0) <= time()) {
-            throw OAuthServerException::invalidRequest('transaction');
-        }
-        return $state;
-    }
-
-    /**
-     * Stores an updated transaction without extending its original lifetime.
-     * @private
-     * @ignore
-     * @param string $transaction Transaction identifier.
-     * @param array $state Transaction state.
-     * @return void
-     */
-    private function _save(string $transaction, array $state): void
-    {
-        $ttl = $state['expires'] - time();
-        if ($ttl <= 0) {
-            throw OAuthServerException::invalidRequest('transaction');
-        }
-        if (!$this->_provider->Cache()->set($this->_stateKey($transaction), $state, $ttl)) {
-            throw OAuthServerException::serverError('Authorization state is unavailable');
-        }
-    }
-
-    /**
-     * Returns a cache key for one transaction.
-     * @private
-     * @ignore
-     * @param string $transaction Transaction identifier.
-     * @return string Cache key.
-     */
-    private function _stateKey(string $transaction): string
-    {
-        return $this->_prefix . 'state:' . $transaction;
     }
 
     /**

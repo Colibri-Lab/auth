@@ -2,6 +2,8 @@
 
 namespace App\Modules\Auth\Controllers;
 
+use App\Modules\Auth\Models\Session;
+use App\Modules\Auth\Models\Sessions;
 use App\Modules\Auth\Oidc\BrowserFlow;
 use App\Modules\Auth\Oidc\Provider;
 use Colibri\App;
@@ -15,7 +17,7 @@ use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
 /**
- * Exposes the OAuth and OpenID Connect protocol and browser authentication endpoints.
+ * Exposes the OAuth and OpenID Connect protocol endpoints.
  * @class
  * @memberof App\Modules\Auth\Controllers
  * @extends WebController
@@ -57,12 +59,12 @@ class OidcController extends WebController
     }
 
     /**
-     * Starts a browser-bound authorization request.
+     * Starts a browser-bound authorization request or completes it with the signed-in Auth session.
      * @public
      * @param RequestCollection $get Authorization query parameters.
      * @param RequestCollection $post POST parameters.
      * @param PayloadCopy|null $payload Request payload.
-     * @return RawResponse Redirect to the Auth sign-in page.
+     * @return RawResponse Redirect to the Auth sign-in page or response to the client.
      */
     public function Authorize(RequestCollection $get, RequestCollection $post, ?PayloadCopy $payload = null): RawResponse
     {
@@ -71,12 +73,16 @@ class OidcController extends WebController
             $provider->CheckRequest('GET');
             $query = App::$request->server->{'query_string'};
             $parameters = is_string($query) && $query !== '' ? $this->_urlEncoded($query) : $get->ToArray();
-            $state = (new BrowserFlow($provider))->Begin($parameters);
-            $cookie = BrowserFlow::CookieName($state['transaction']) . '=' . $state['cookie']
-                . '; Max-Age=' . BrowserFlow::Lifetime . '; Path=/; Secure; HttpOnly; SameSite=Lax';
+            $session = Sessions::LoadMemberSessionFromRequest();
+            $state = (new BrowserFlow($provider))->Begin($parameters, $session);
+            if ($state['stage'] === 'complete') {
+                return $this->_clientResponse($state);
+            }
+            if ($state['signout'] && $session) {
+                $this->_signOut($session);
+            }
             return new RawResponse(302, $this->_headers() + [
-                'Location' => $provider->Issuer() . '/?oidc=' . $state['transaction'],
-                'Set-Cookie' => $cookie,
+                'Location' => $state['redirect'],
                 'Referrer-Policy' => 'no-referrer'
             ]);
         });
@@ -122,35 +128,61 @@ class OidcController extends WebController
     }
 
     /**
-     * Advances a same-origin password or MFA challenge.
-     * @public
-     * @param RequestCollection $get GET parameters.
-     * @param RequestCollection $post Form parameters.
-     * @param PayloadCopy|null $payload JSON payload.
-     * @return RawResponse Next challenge or registered redirect.
+     * Signs the shared Auth session out so the browser must sign in again.
+     * @private
+     * @ignore
+     * @param Session $session Signed-in session.
+     * @return void
      */
-    public function Authenticate(RequestCollection $get, RequestCollection $post, ?PayloadCopy $payload = null): RawResponse
+    private function _signOut(Session $session): void
     {
-        return $this->_handle(function () use ($post, $payload): RawResponse {
-            $provider = new Provider();
-            $provider->CheckRequest('POST', true);
-            $input = array_replace($post->ToArray(), $payload?->ToArray() ?? []);
-            $transaction = $input['transaction'] ?? null;
-            if (!is_string($transaction)) {
-                throw OAuthServerException::invalidRequest('transaction');
-            }
-            $cookieName = BrowserFlow::CookieName($transaction);
-            $cookie = App::$request->cookie->{$cookieName};
-            if (!is_string($cookie)) {
-                throw OAuthServerException::invalidRequest('transaction');
-            }
-            $result = (new BrowserFlow($provider))->Authenticate($transaction, $cookie, $input);
-            $headers = [];
-            if ($result['stage'] === 'complete') {
-                $headers['Set-Cookie'] = $cookieName . '=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax';
-            }
-            return $this->_json(200, $result, $headers);
-        });
+        $session->member = null;
+        $session->Save(true);
+        $cookie = $session->GenerateCookie(true);
+        setcookie($cookie->name, '', [
+            'expires' => 1,
+            'path' => $cookie->path,
+            'domain' => $cookie->domain,
+            'secure' => true,
+            'httponly' => false,
+            'samesite' => 'Lax'
+        ]);
+    }
+
+    /**
+     * Returns a completed authorization to the client by redirect or by automatic form submission.
+     * @private
+     * @ignore
+     * @param array $result Completed authorization result.
+     * @return RawResponse Client response.
+     */
+    private function _clientResponse(array $result): RawResponse
+    {
+        if (($result['method'] ?? null) !== 'post') {
+            return new RawResponse(302, $this->_headers() + [
+                'Location' => (string)$result['redirect'],
+                'Referrer-Policy' => 'no-referrer'
+            ]);
+        }
+        $inputs = '';
+        foreach ($result['fields'] ?? [] as $name => $value) {
+            $inputs .= '<input type="hidden" name="' . htmlspecialchars((string)$name, ENT_QUOTES) . '" value="'
+                . htmlspecialchars((string)$value, ENT_QUOTES) . '">';
+        }
+        $script = 'document.forms[0].submit();';
+        $action = (string)$result['redirect'];
+        $origin = parse_url($action, PHP_URL_SCHEME) . '://' . parse_url($action, PHP_URL_HOST)
+            . (parse_url($action, PHP_URL_PORT) ? ':' . parse_url($action, PHP_URL_PORT) : '');
+        $body = '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"></head><body>'
+            . '<form method="post" action="' . htmlspecialchars($action, ENT_QUOTES) . '">' . $inputs
+            . '<noscript><button type="submit">Continue</button></noscript></form>'
+            . '<script>' . $script . '</script></body></html>';
+        return new RawResponse(200, $this->_headers() + [
+            'Content-Type' => 'text/html; charset=utf-8',
+            'Referrer-Policy' => 'no-referrer',
+            'Content-Security-Policy' => "default-src 'none'; script-src 'sha256-"
+                . base64_encode(hash('sha256', $script, true)) . "'; form-action " . $origin . "; frame-ancestors 'none'"
+        ], $body);
     }
 
     /**
