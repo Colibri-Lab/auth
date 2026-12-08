@@ -260,6 +260,27 @@ class OidcClients extends BaseModelDataTable
     }
 
     /**
+     * Checks whether an application has an enabled OpenID Connect client registration.
+     * @public
+     * @static
+     * @param int $applicationId Application identifier.
+     * @return bool True when at least one client of the application is available.
+     */
+    public static function HasAvailableForApplication(int $applicationId): bool
+    {
+        $table = self::LoadByFilter(-1, 20, '{application}=[[application:integer]]', null, ['application' => $applicationId], false);
+        if (!$table) {
+            return false;
+        }
+        foreach ($table as $client) {
+            if ($client->IsAvailable()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Rejects bulk imports and other writes that bypass the guarded row.
      * @public
      * @param DataRow|BaseDataRow $row Client registration.

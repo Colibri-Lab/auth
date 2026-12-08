@@ -101,6 +101,11 @@ class ProfileController extends WebController
         if (!$client || !$client->IsAvailable() || !$application || !hash_equals((string)$client->redirect_uri, $redirect)) {
             return null;
         }
+        // The sign-in session is bound to the host, so a sign-in host only serves its own application's clients.
+        $hostApplication = Module::Instance()->GetHostApplication();
+        if ($hostApplication && $hostApplication->key !== $application->key) {
+            return null;
+        }
         $domain = $application->GetLink();
         return [
             'key' => $application->key,

@@ -99,7 +99,8 @@ App.Modules.Auth = class extends Colibri.Modules.Module {
      */
     async Render(domainSettings = null) {
         console.log('Rendering Module Auth');
-        const componentName = domainSettings?.additional?.settings?.component;
+        // The Auth domain itself has no page component; it is rendered only on an OAuth 2.0 application's own host to sign in.
+        const componentName = domainSettings?.additional?.settings?.component || (domainSettings?.name === 'auth' ? 'ProfilePage' : null);
         if (!componentName || this._profilePage) {
             return;
         }

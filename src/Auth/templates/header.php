@@ -1,9 +1,8 @@
 <?php
 use App\Modules\Lang\Module as LangModule;
 use App\Modules\Auth\Module as AuthModule;
-use Colibri\App;
 
-if (App::$domainKey === AuthModule::ProfileDomainKey) {
+if (AuthModule::Instance()->IsProfileHost()) {
     ?>
     <title>Profile</title>
     <meta name="google" content="notranslate" />

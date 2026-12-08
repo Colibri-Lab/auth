@@ -1,8 +1,7 @@
 <?php
 use App\Modules\Auth\Module as AuthModule;
-use Colibri\App;
 
-if (App::$domainKey === AuthModule::ProfileDomainKey) {
+if (AuthModule::Instance()->IsProfileHost()) {
     ?>
     <script>
         App.InitializeApplication(

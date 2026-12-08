@@ -28,6 +28,8 @@ use App\Modules\Auth\Controllers\InvitesController;
 use App\Modules\Auth\Controllers\ProfileController;
 use App\Modules\Auth\Models\Sessions;
 use App\Modules\Auth\Models\Session;
+use App\Modules\Auth\Models\OidcClients;
+use App\Modules\Auth\Oidc\Provider;
 use Colibri\Common\RandomizationHelper;
 use Colibri\Common\StringHelper;
 use Composer\Autoload\AutoloadGenerator;
@@ -66,6 +68,22 @@ class Module extends BaseModule
     private ?FileServerClient $_fileServerClient = null;
 
     /**
+     * Whether the OAuth 2.0 application of the request host has been resolved.
+     * @var bool
+     * @private
+     * @ignore
+     */
+    private bool $_hostApplicationResolved = false;
+
+    /**
+     * OAuth 2.0 application served by the request host.
+     * @var Application|null
+     * @private
+     * @ignore
+     */
+    private ?Application $_hostApplication = null;
+
+    /**
      * Domain key of the standalone profile site.
      * @const string
      */
@@ -98,14 +116,17 @@ class Module extends BaseModule
     public function InitializeModule(): void
     {
 
-        if(App::$domainKey === 'auth') {
+        if (App::$domainKey === 'auth' && !$this->GetHostApplication()) {
             if(App::$moduleManager->{'lang'}) {
                 App::$moduleManager->{'lang'}->SetUseCookie(false);    
                 // App::$moduleManager->{'lang'}->SetCookieDomain($this->Config('lang-cookie-domain', App::$request->host)->GetValue());
             }
-        } elseif (App::$domainKey === self::ProfileDomainKey) {
+        } elseif ($this->IsProfileHost()) {
             if (App::$moduleManager->{'lang'}) {
-                App::$moduleManager->{'lang'}->InitCurrent(App::$request->cookie->{self::ProfileLangCookie});
+                // Remote applications calling their own Auth host pass the language explicitly; it has priority over the profile cookie.
+                $requestLang = App::$request->headers->{'Colibri-Language'};
+                $useRequestLang = App::$domainKey !== self::ProfileDomainKey && is_string($requestLang) && $requestLang !== '' && $requestLang !== 'null';
+                App::$moduleManager->{'lang'}->InitCurrent($useRequestLang ? null : App::$request->cookie->{self::ProfileLangCookie});
                 App::$moduleManager->{'lang'}->SetUseCookie(false);
                 App::$moduleManager->{'lang'}->SetCookieDomain($this->Config('lang-cookie-domain', App::$request->host)->GetValue());
             }
@@ -220,10 +241,40 @@ class Module extends BaseModule
             $key = $this->GetProfileApplicationKey();
             $this->_app = $key ? Applications::LoadByKey($key) : null;
         }
+        if (!$this->_app && !App::$request->headers->{'X-AppToken'}) {
+            // The sign-in page on an OAuth 2.0 application's own host runs under that application.
+            $this->_app = $this->GetHostApplication();
+        }
         if (!$this->_app) {
             return false;
         }
         return true;
+    }
+
+    /**
+     * Returns the OAuth 2.0 application whose own Auth host serves the current request as an OpenID Connect sign-in host.
+     * @public
+     * @return Application|null Application of the request host, or null for other hosts and applications without an available client.
+     */
+    public function GetHostApplication(): ?Application
+    {
+        if (!$this->_hostApplicationResolved) {
+            $this->_hostApplicationResolved = true;
+            $host = strtolower((string)App::$request->host);
+            $application = App::$domainKey === 'auth' && $host !== '' ? Provider::HostApplication($host) : null;
+            $this->_hostApplication = $application && OidcClients::HasAvailableForApplication((int)$application->id) ? $application : null;
+        }
+        return $this->_hostApplication;
+    }
+
+    /**
+     * Checks whether the current request is served by the profile site or an OAuth 2.0 application sign-in host.
+     * @public
+     * @return bool True when the profile application page must be rendered.
+     */
+    public function IsProfileHost(): bool
+    {
+        return App::$domainKey === self::ProfileDomainKey || $this->GetHostApplication() !== null;
     }
 
     /**

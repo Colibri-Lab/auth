@@ -6,8 +6,6 @@ use App\Modules\Auth\Models\Member;
 use App\Modules\Auth\Models\Members;
 use App\Modules\Auth\Models\OidcClients;
 use App\Modules\Auth\Models\Session;
-use App\Modules\Auth\Module;
-use Colibri\App;
 use League\OAuth2\Server\Exception\OAuthServerException;
 use League\OAuth2\Server\RequestTypes\AuthorizationRequestInterface;
 
@@ -80,20 +78,14 @@ class BrowserFlow
     }
 
     /**
-     * Builds the Auth profile sign-in URL that returns to this authorization request.
+     * Builds the sign-in URL on the application's own Auth host that returns to this authorization request.
      * @public
      * @param array $parameters Authorization query parameters.
-     * @return string Profile sign-in URL.
-     * @throws OAuthServerException When the profile host is not configured.
+     * @return string Sign-in URL on the issuer host.
      */
     public function SignInUrl(array $parameters): string
     {
-        $hosts = App::$config->Query('hosts.domains.' . Module::ProfileDomainKey, [])->AsArray();
-        $host = is_array($hosts) ? ($hosts[0] ?? null) : $hosts;
-        if (!is_string($host) || !preg_match('~\A[a-z0-9][a-z0-9._-]*\z~D', $host)) {
-            throw OAuthServerException::serverError('The Auth profile host is not configured');
-        }
-        return 'https://' . $host . '/?oauth=' . rawurlencode(self::ReturnQuery($parameters));
+        return $this->_provider->Issuer() . '/?oauth=' . rawurlencode(self::ReturnQuery($parameters));
     }
 
     /**

@@ -123,12 +123,22 @@ class Application extends BaseModelDataRow
         return $role && $role->IsAvailableIn($this) ? $role : null;
     }
 
+    /**
+     * Returns the application's own Auth host, built from the wildcard Auth domain pattern.
+     * @public
+     * @return string Absolute HTTPS link to the application host.
+     */
     public function GetLink(): string
     {
-        $hosts = App::$config->Query('hosts.domains.auth')->AsArray();
-        $host = $hosts[0];
-        $host = str_replace('*', $this->key, $host);
-        return 'https://' . $host;
+        $hosts = (array)App::$config->Query('hosts.domains.auth', [])->AsArray();
+        $host = (string)($hosts[0] ?? '');
+        foreach ($hosts as $candidate) {
+            if (is_string($candidate) && str_contains($candidate, '*')) {
+                $host = $candidate;
+                break;
+            }
+        }
+        return 'https://' . str_replace('*', $this->key, $host);
     }
 
 }
