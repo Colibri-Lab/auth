@@ -121,7 +121,9 @@ Fresh installation adds the OAuth dependencies, `oidc_clients` storage and
 before registering clients, and invalidate the affected host's storages cache
 after storage metadata changes.
 
-The templates leave `cookie-domain` empty; set it in the deployed configuration.
+The templates leave `cookie-domain` empty. The `deploy-private` CI job sets it
+to `auth.atg.loc` in the deployment artifact. For other deployments, set it in
+the deployed configuration.
 
 The `applications.native`/`applications.oauth` and `sessions.mfa` columns are
 added by migration. New columns default to native enabled and OAuth disabled,

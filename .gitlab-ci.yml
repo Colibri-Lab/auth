@@ -114,6 +114,10 @@ deploy-public:
 
 deploy-private:
   extends: .deploy-template
+  before_script:
+    - |
+      sed -i 's/^cookie-domain:.*/cookie-domain: auth.atg.loc/' auth_dist/config/auth.yaml
+      grep -xF 'cookie-domain: auth.atg.loc' auth_dist/config/auth.yaml
   after_script:
   - |
     ssh gitlab-runner@10.10.10.8 "
