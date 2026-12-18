@@ -121,7 +121,7 @@ class Members extends BaseModelDataTable
      */
     public static function LoadByToken(string $token): Member|null
     {
-        $table = self::LoadByFilter(1, 1, '{token}=[[token:string]]', null, ['token' => $token], false);
+        $table = self::LoadByDirectoryFilters(1, 1, token: $token, order: null, calculateAffected: false);
         return $table && $table->Count() > 0 ? $table->First() : null;
     }
 
@@ -153,18 +153,49 @@ class Members extends BaseModelDataTable
         ?string $order = null,
         bool $calculateAffected = false
     ): ?Members {
-        $roles = is_array($role) ? array_values($role) : [$role];
+        return self::LoadByDirectoryFilters($page, $pagesize, $role, order: $order, calculateAffected: $calculateAffected);
+    }
+
+    /**
+     * Loads a page of members matching the supplied directory filters.
+     * @public
+     * @static
+     * @param int $page Page number.
+     * @param int $pagesize Maximum members per page.
+     * @param string|array|null $role Assigned role name or list of acceptable role names.
+     * @param string|null $token Exact member identifier.
+     * @param string|null $order Sort expression.
+     * @param bool $calculateAffected Whether to count all matching members.
+     * @return Members|null Matching members, or null on query failure.
+     */
+    public static function LoadByDirectoryFilters(
+        int $page,
+        int $pagesize,
+        string|array|null $role = null,
+        ?string $token = null,
+        ?string $order = '{id} asc',
+        bool $calculateAffected = true
+    ): ?Members {
         $filters = [];
         $params = [];
-        foreach ($roles as $index => $name) {
-            if (!is_string($name) || $name === '') {
-                throw new \InvalidArgumentException('Invalid role filter', 400);
+        if ($role !== null) {
+            $roles = is_array($role) ? array_values($role) : [$role];
+            $roleFilters = [];
+            foreach ($roles as $index => $name) {
+                if (!is_string($name) || $name === '') {
+                    throw new \InvalidArgumentException('Invalid role filter', 400);
+                }
+                $key = 'role' . $index;
+                $roleFilters[] = 'JSON_CONTAINS({role}, JSON_OBJECT(\'role\', [[' . $key . ':string]]))';
+                $params[$key] = $name;
             }
-            $key = 'role' . $index;
-            $filters[] = 'JSON_CONTAINS({role}, JSON_OBJECT(\'role\', [[' . $key . ':string]]))';
-            $params[$key] = $name;
+            $filters[] = $roleFilters ? '(' . implode(' OR ', $roleFilters) . ')' : '1=0';
         }
-        $filter = $filters ? '(' . implode(' OR ', $filters) . ')' : '1=0';
+        if ($token !== null) {
+            $filters[] = '{token}=[[token:string]]';
+            $params['token'] = $token;
+        }
+        $filter = $filters ? implode(' AND ', $filters) : null;
         return self::LoadByFilter($page, $pagesize, $filter, $order, $params, $calculateAffected);
     }
 
