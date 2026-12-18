@@ -4,6 +4,7 @@ namespace App\Modules\Auth\Services;
 
 use App\Modules\Auth\Models\Application;
 use App\Modules\Auth\Models\Applications;
+use App\Modules\Auth\Models\Members;
 use App\Modules\Auth\Models\Role;
 use App\Modules\Auth\Models\Roles;
 use Colibri\Mcp\Server;
@@ -11,7 +12,7 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Read-only MCP tools exposing Auth roles and their application bindings only.
+ * Read-only MCP tools for Auth roles and the optional user directory.
  * @class
  * @memberof App\Modules\Auth\Services
  * @extends Object
@@ -27,25 +28,28 @@ class McpTools
     private array $_applications = [];
 
     /**
-     * Registers role tools on the core MCP protocol dispatcher.
+     * Registers read-only tools on the core MCP protocol dispatcher.
      * @param Server $server Reusable core server.
+     * @param bool $usersEnabled Whether to expose the user directory.
      * @return void
      * @public
      */
-    public function Register(Server $server): void
+    public function Register(Server $server, bool $usersEnabled = false): void
     {
         $id = ['type' => 'integer', 'minimum' => 1];
         $read = ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false];
+        $pagination = [
+            'page' => ['type' => 'integer', 'minimum' => 1],
+            'pageSize' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]
+        ];
         $server->AddTool(
             'roles_list',
             'List roles ordered by priority with the applications each role is bound to. allApplications is true when the role is not restricted to specific applications. Optionally filter by search text, applicationId or applicationKey (roles available in that application). Results are explicitly paginated using page and pageSize.',
             $this->_schema([
                 'search' => ['type' => 'string', 'maxLength' => 255],
                 'applicationId' => $id,
-                'applicationKey' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255],
-                'page' => ['type' => 'integer', 'minimum' => 1],
-                'pageSize' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100]
-            ]),
+                'applicationKey' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255]
+            ] + $pagination),
             fn(array $args): array => $this->_roles($args),
             $read
         );
@@ -56,6 +60,15 @@ class McpTools
             fn(array $args): array => $this->_serializeRole($this->_role($args['id'])),
             $read
         );
+        if ($usersEnabled) {
+            $server->AddTool(
+                'users_list',
+                'List users with only token (the member identifier, not a session credential), email, firstname, lastname and patronymic. Results are paginated using page and pageSize.',
+                $this->_schema($pagination),
+                fn(array $args): array => $this->_users($args),
+                $read
+            );
+        }
     }
 
     /**
@@ -127,6 +140,41 @@ class McpTools
         }
         return [
             'items' => array_map(fn(Role $role): array => $this->_serializeRole($role), $roles),
+            'page' => $page,
+            'pageSize' => $size,
+            'total' => $total,
+            'hasMore' => $page * $size < $total
+        ];
+    }
+
+    /**
+     * Loads a page of users and exposes only the directory fields.
+     * @param array $args Validated pagination arguments.
+     * @return array User directory page.
+     * @private
+     * @ignore
+     */
+    private function _users(array $args): array
+    {
+        $page = $args['page'] ?? 1;
+        $size = $args['pageSize'] ?? 50;
+        $rows = Members::LoadByFilter($page, $size, order: '{id} asc');
+        if ($rows === null) {
+            throw new RuntimeException('Unable to load users');
+        }
+        $items = [];
+        foreach ($rows as $member) {
+            $items[] = [
+                'token' => $member->token,
+                'email' => $member->email,
+                'firstname' => $member->first_name,
+                'lastname' => $member->last_name,
+                'patronymic' => $member->patronymic
+            ];
+        }
+        $total = $rows->Affected() ?? count($items);
+        return [
+            'items' => $items,
             'page' => $page,
             'pageSize' => $size,
             'total' => $total,

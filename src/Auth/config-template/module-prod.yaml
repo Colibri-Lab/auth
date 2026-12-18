@@ -14,8 +14,11 @@ oidc:
   trusted-proxies: []
 
 mcp:
-  enabled: false
-  allowed-origins: []
+  enabled: true
+  users-enabled: true
+  allowed-origins: [
+    "https://admin.agent.atg.loc"
+  ]
 
 fileserver-token:
   public: 7ff14232c598f39ba49263413f210d2b

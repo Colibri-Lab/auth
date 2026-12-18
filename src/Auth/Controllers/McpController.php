@@ -8,7 +8,7 @@ use Colibri\Mcp\Controller as McpBaseController;
 use Colibri\Mcp\Server;
 
 /**
- * MCP endpoint exposing Auth roles with their application bindings
+ * MCP endpoint for Auth roles and the optional user directory.
  * @class
  * @memberof App\Modules\Auth\Controllers
  * @extends McpBaseController
@@ -16,14 +16,19 @@ use Colibri\Mcp\Server;
 class McpController extends McpBaseController
 {
     /**
-     * Registers only the read-only role tools.
+     * Registers read-only role tools and the user directory when enabled.
      * @return Server Configured tools server.
      * @protected
      */
     protected function createServer(): Server
     {
-        $server = new Server('colibri-auth', '1.0.0', 'Auth exposes only roles and the applications each role is bound to. A role without applications is available in every application.');
-        (new McpTools())->Register($server);
+        $usersEnabled = Module::Instance()->Config('mcp.users-enabled', false)->GetValue() === true;
+        $instructions = 'Auth exposes roles and their application bindings. A role without applications is available in every application.';
+        if ($usersEnabled) {
+            $instructions .= ' The user directory is also available for lookup.';
+        }
+        $server = new Server('colibri-auth', '1.0.0', $instructions);
+        (new McpTools())->Register($server, $usersEnabled);
         return $server;
     }
 

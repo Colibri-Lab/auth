@@ -180,14 +180,17 @@ The PHP client does not provide login, registration, or password-reset methods.
 
 ## MCP
 
-`POST /mcp` (routed to `McpController::Index`, `/modules/auth/mcp/index.json`) is a read-only, anonymous Model Context Protocol endpoint built on `Colibri\Mcp\Controller`. It exposes only roles and their application bindings:
+`POST /mcp` (routed to `McpController::Index`, `/modules/auth/mcp/index.json`) is a read-only, anonymous Model Context Protocol endpoint built on `Colibri\Mcp\Controller`.
 
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `roles_list` | `search`, `applicationId` or `applicationKey`, `page`, `pageSize` (max 100) | Roles ordered by priority; with an application filter, only roles available in that application. |
 | `roles_get` | `id` | One role. |
+| `users_list` | `page` (default 1), `pageSize` (default 50, max 100) | Optional user directory, in stable ID order. Each item contains only `token`, `email`, `firstname`, `lastname` and `patronymic`. |
 
-Each role contains `id`, `name`, `desc`, `priority`, `allApplications` (true when the role is not restricted) and `applications` as `{id, key}` items. Application tokens and other application data are never returned. Enable the endpoint per environment with `mcp.enabled` in `module-<mode>.yaml` (enabled only for `local` by default) and list allowed browser origins in `mcp.allowed-origins`.
+Each role contains `id`, `name`, `desc`, `priority`, `allApplications` (true when the role is not restricted) and `applications` as `{id, key}` items. Application tokens and other application data are never returned. Enable the endpoint per environment with `mcp.enabled` in `module-<mode>.yaml` and list allowed browser origins in `mcp.allowed-origins`.
+
+The user directory is disabled by default. Restrict access by IP at the reverse proxy for **both** `/mcp` and `/modules/auth/mcp/index.json` on every host that serves them before setting `mcp.users-enabled: true`. `mcp.allowed-origins` is a browser-origin check, not an IP access control. The returned `token` is the member identifier, not a session or access token. The result uses `items`, `page`, `pageSize`, `total` and `hasMore` for pagination.
 
 ## Implementation Notes
 

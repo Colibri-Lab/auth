@@ -13,6 +13,7 @@ oidc:
 
 mcp:
   enabled: true
+  users-enabled: false
   allowed-origins: []
 
 fileserver-token:
