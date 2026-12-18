@@ -140,10 +140,19 @@ class Members extends BaseModelDataTable
      * @public
      * @static
      * @param string|array $role Role name or list of role names.
-     * @return Members|null
+     * @param int $page Page number.
+     * @param int $pagesize Maximum members per page.
+     * @param string|null $order Sort expression.
+     * @param bool $calculateAffected Whether to count all matching members.
+     * @return Members|null Matching members, or null on query failure.
      */
-    public static function LoadByRole(string|array $role): Members|null
-    {
+    public static function LoadByRole(
+        string|array $role,
+        int $page = 1,
+        int $pagesize = 100,
+        ?string $order = null,
+        bool $calculateAffected = false
+    ): ?Members {
         $roles = is_array($role) ? array_values($role) : [$role];
         $filters = [];
         $params = [];
@@ -156,7 +165,7 @@ class Members extends BaseModelDataTable
             $params[$key] = $name;
         }
         $filter = $filters ? '(' . implode(' OR ', $filters) . ')' : '1=0';
-        return self::LoadByFilter(1, 100, $filter, null, $params, false);
+        return self::LoadByFilter($page, $pagesize, $filter, $order, $params, $calculateAffected);
     }
 
     /**

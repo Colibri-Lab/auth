@@ -63,8 +63,8 @@ class McpTools
         if ($usersEnabled) {
             $server->AddTool(
                 'users_list',
-                'List users with only token (the member identifier, not a session credential), email, firstname, lastname, patronymic and roles (assigned role names). Results are paginated using page and pageSize.',
-                $this->_schema($pagination),
+                'List users with only token (the member identifier, not a session credential), email, firstname, lastname, patronymic and roles (assigned role names). Optionally filter by an exact assigned role name. Results are paginated using page and pageSize.',
+                $this->_schema(['role' => ['type' => 'string', 'minLength' => 1, 'maxLength' => 255]] + $pagination),
                 fn(array $args): array => $this->_users($args),
                 $read
             );
@@ -148,8 +148,8 @@ class McpTools
     }
 
     /**
-     * Loads a page of users and exposes only the directory fields.
-     * @param array $args Validated pagination arguments.
+     * Loads a page of users, optionally filtered by role, and exposes only the directory fields.
+     * @param array $args Validated role filter and pagination arguments.
      * @return array User directory page.
      * @private
      * @ignore
@@ -158,7 +158,11 @@ class McpTools
     {
         $page = $args['page'] ?? 1;
         $size = $args['pageSize'] ?? 50;
-        $rows = Members::LoadByFilter($page, $size, order: '{id} asc');
+        if (isset($args['role'])) {
+            $rows = Members::LoadByRole($args['role'], $page, $size, '{id} asc', true);
+        } else {
+            $rows = Members::LoadByFilter($page, $size, order: '{id} asc');
+        }
         if ($rows === null) {
             throw new RuntimeException('Unable to load users');
         }
