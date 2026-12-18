@@ -11,5 +11,9 @@ oidc:
   encryption-key: ""
   trusted-proxies: []
 
+mcp:
+  enabled: false
+  allowed-origins: []
+
 fileserver-token:
   public: ""

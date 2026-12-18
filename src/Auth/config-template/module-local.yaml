@@ -11,6 +11,10 @@ oidc:
   encryption-key: /etc/colibri-auth-oidc/encryption.key
   trusted-proxies: []
 
+mcp:
+  enabled: true
+  allowed-origins: []
+
 fileserver-token:
   public: fa74b8e9cef9acf06153fafc3c799acd
 

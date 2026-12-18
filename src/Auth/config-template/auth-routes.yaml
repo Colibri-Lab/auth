@@ -3,3 +3,4 @@
 '/oauth/token': '/modules/auth/oidc/token.json'
 '/oauth/userinfo': '/modules/auth/oidc/user-info.json'
 '/oauth/jwks': '/modules/auth/oidc/jwks.json'
+'/mcp': '/modules/auth/mcp/index.json'

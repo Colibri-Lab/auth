@@ -178,6 +178,17 @@ These methods are not in `Module::NeedAuthorization`; the controller applies its
 
 The PHP client does not provide login, registration, or password-reset methods.
 
+## MCP
+
+`POST /mcp` (routed to `McpController::Index`, `/modules/auth/mcp/index.json`) is a read-only, anonymous Model Context Protocol endpoint built on `Colibri\Mcp\Controller`. It exposes only roles and their application bindings:
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| `roles_list` | `search`, `applicationId` or `applicationKey`, `page`, `pageSize` (max 100) | Roles ordered by priority; with an application filter, only roles available in that application. |
+| `roles_get` | `id` | One role. |
+
+Each role contains `id`, `name`, `desc`, `priority`, `allApplications` (true when the role is not restricted) and `applications` as `{id, key}` items. Application tokens and other application data are never returned. Enable the endpoint per environment with `mcp.enabled` in `module-<mode>.yaml` (enabled only for `local` by default) and list allowed browser origins in `mcp.allowed-origins`.
+
 ## Implementation Notes
 
 - The module-wide application guard covers only `SessionController`, `MemberController`, `AppController`, and `InvitesController`. `BackendController` and `AutologinController` rely on their own checks.
