@@ -186,7 +186,7 @@ The PHP client does not provide login, registration, or password-reset methods.
 | --- | --- | --- |
 | `roles_list` | `search`, `applicationId` or `applicationKey`, `page`, `pageSize` (max 100) | Roles ordered by priority; with an application filter, only roles available in that application. |
 | `roles_get` | `id` | One role. |
-| `users_list` | `page` (default 1), `pageSize` (default 50, max 100) | Optional user directory, in stable ID order. Each item contains only `token`, `email`, `firstname`, `lastname` and `patronymic`. |
+| `users_list` | `page` (default 1), `pageSize` (default 50, max 100) | Optional user directory, in stable ID order. Each item contains only `token`, `email`, `firstname`, `lastname`, `patronymic` and `roles` (array of assigned role names). |
 
 Each role contains `id`, `name`, `desc`, `priority`, `allApplications` (true when the role is not restricted) and `applications` as `{id, key}` items. Application tokens and other application data are never returned. Enable the endpoint per environment with `mcp.enabled` in `module-<mode>.yaml` and list allowed browser origins in `mcp.allowed-origins`.
 

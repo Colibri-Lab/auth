@@ -63,7 +63,7 @@ class McpTools
         if ($usersEnabled) {
             $server->AddTool(
                 'users_list',
-                'List users with only token (the member identifier, not a session credential), email, firstname, lastname and patronymic. Results are paginated using page and pageSize.',
+                'List users with only token (the member identifier, not a session credential), email, firstname, lastname, patronymic and roles (assigned role names). Results are paginated using page and pageSize.',
                 $this->_schema($pagination),
                 fn(array $args): array => $this->_users($args),
                 $read
@@ -169,7 +169,8 @@ class McpTools
                 'email' => $member->email,
                 'firstname' => $member->first_name,
                 'lastname' => $member->last_name,
-                'patronymic' => $member->patronymic
+                'patronymic' => $member->patronymic,
+                'roles' => $member->GetRoleNames()
             ];
         }
         $total = $rows->Affected() ?? count($items);
