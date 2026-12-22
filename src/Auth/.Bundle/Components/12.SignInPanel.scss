@@ -1,8 +1,3 @@
-$auth-sign-in-surface: #ffffff;
-$auth-sign-in-line: #e1e4ea;
-$auth-sign-in-ink: #1d2330;
-$auth-sign-in-muted: #6b7385;
-
 .app-modules-auth-components-signinpanel {
 	width: min(100%, 520px);
 	flex-direction: column;
@@ -12,11 +7,11 @@ $auth-sign-in-muted: #6b7385;
 
 		.app-ui-component.app-auth-form-component {
 			width: 100%;
-			padding: 30px;
+			--auth-form-border: var(--color-border);
+			--auth-form-radius: var(--radius-lg);
+			--auth-form-title-size: var(--font-size-3xl);
+			padding: var(--space-8);
 			box-sizing: border-box;
-			border: 1px solid $auth-sign-in-line;
-			border-radius: 8px;
-			background: $auth-sign-in-surface;
 			align-items: stretch;
 
 			[data-object-name="form-container"] {
@@ -25,17 +20,15 @@ $auth-sign-in-muted: #6b7385;
 
 			.app-auth-form-component-title {
 				margin-bottom: 26px;
-				color: $auth-sign-in-ink;
-				font-size: 24px;
-				line-height: 1.25;
+				line-height: var(--line-height-tight);
 			}
 
 			.app-component-field {
-				margin-bottom: 16px;
+				margin-bottom: var(--space-5);
 
 				> [data-object-name$="-title"] {
 					padding-bottom: 7px;
-					color: $auth-sign-in-muted;
+					color: var(--auth-form-muted-color);
 				}
 			}
 
@@ -49,13 +42,13 @@ $auth-sign-in-muted: #6b7385;
 			[data-object-name="button-container"] {
 				.app-component-button {
 					width: 100%;
-					min-height: 42px;
+					min-height: var(--control-height-lg);
 				}
 			}
 
 			[data-object-name="button-container2"] {
 				flex-wrap: wrap;
-				color: $auth-sign-in-muted;
+				color: var(--auth-form-muted-color);
 			}
 		}
 	}
@@ -65,7 +58,7 @@ $auth-sign-in-muted: #6b7385;
 	.app-modules-auth-components-signinpanel {
 		[data-object-name="form-host"] {
 			.app-ui-component.app-auth-form-component {
-				padding: 22px;
+				padding: var(--space-6);
 			}
 		}
 	}

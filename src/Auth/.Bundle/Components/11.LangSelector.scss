@@ -8,8 +8,8 @@
 		width: 30px;
 		height: 22px;
 		overflow: hidden;
-		border: 1px solid #e1e4ea;
-		border-radius: 3px;
+		border: var(--border-width) solid var(--color-border);
+		border-radius: var(--radius-sm);
 
 		svg {
 			display: block;
@@ -23,9 +23,10 @@
 	position: fixed;
 	width: 170px;
 	max-height: 60vh;
-	border-radius: 6px;
-	background: #ffffff;
-	box-shadow: 0 4px 18px rgba(29, 35, 48, 0.18);
+	border-radius: var(--popup-radius);
+	background: var(--popup-bg);
+	color: var(--popup-color);
+	box-shadow: var(--popup-shadow);
 	z-index: 10000;
 
 	&.app-component-shown {
@@ -36,7 +37,12 @@
 		display: flex;
 		align-items: center;
 		gap: 10px;
-		padding: 9px 12px;
+		padding: 9px var(--space-4);
+		cursor: pointer;
+
+		&:hover {
+			background: var(--popup-item-hover);
+		}
 	}
 
 	.app-component-icon {
