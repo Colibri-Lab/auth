@@ -4535,7 +4535,7 @@ oidc_clients:
       type: UNIQUE
       method: BTREE
       name: oidc_clients_client_id_idx
-roles:
+auth_roles:
   desc:
     ru: Роли
     en: Roles
@@ -4744,10 +4744,10 @@ roles:
       attrs: []
       group: window
   indices:
-    roles_name_idx:
+    auth_roles_name_idx:
       fields:
       - name
       type: UNIQUE
       method: BTREE
-      name: roles_name_idx
+      name: auth_roles_name_idx
 ...

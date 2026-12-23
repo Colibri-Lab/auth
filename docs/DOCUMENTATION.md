@@ -35,6 +35,7 @@ Do not put real application credentials, user tokens, or passwords in this docum
 Auth provides two distinct integration layers:
 
 - UI components and RPC wrappers are in `src/Auth/.Bundle/` and are available to consumers that load the Auth bundle.
+- [OAuth 2.0 / OpenID Connect integration](OAUTH.md) describes the authorization-code flow for external client applications; provider setup is in [OIDC.md](OIDC.md).
 - `colibri/colibriauthclient` is a separate PHP client for server-side integrations. Its methods work with existing credentials and sessions; it does not replace the login or registration forms.
 
 For server-side checks, pass the user session according to the Auth contract. The application credential and session token serve different purposes.

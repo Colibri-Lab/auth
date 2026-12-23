@@ -75,7 +75,7 @@ class Roles extends BaseModelDataTable
         bool $calculateAffected = true
     ) : ?Roles
     {
-        $storage = Storages::Instance()->Load('roles', 'auth');
+        $storage = Storages::Instance()->Load('auth_roles', 'auth');
         return parent::_loadByFilter($storage, $page, $pagesize, $filter, $order, $params, $calculateAffected);
     }
 
@@ -109,7 +109,7 @@ class Roles extends BaseModelDataTable
         bool $calculateAffected = true
     ) : ?Roles
     {
-        $storage = Storages::Instance()->Load('roles', 'auth');
+        $storage = Storages::Instance()->Load('auth_roles', 'auth');
         [$filter, $order, $params] = $storage->accessPoint->ProcessFilters($storage, $searchTerm, $filtersArray, $sortField, $sortOrder);
         return parent::_loadByFilter($storage, $page, $pagesize, $filter, $order, $params, $calculateAffected);
     }
@@ -209,7 +209,7 @@ class Roles extends BaseModelDataTable
      */
     public static function RestoreAllByIds(array $ids): bool
     {
-        $storage = Storages::Instance()->Load('roles', 'auth');
+        $storage = Storages::Instance()->Load('auth_roles', 'auth');
         return self::RestoreByFilter($storage, '{id} in ('.implode(',', $ids).')');
     }
 
@@ -227,7 +227,7 @@ class Roles extends BaseModelDataTable
      */
     public static function DeleteAllByFilter(string $filter): bool
     {
-        $storage = Storages::Instance()->Load('roles', 'auth');
+        $storage = Storages::Instance()->Load('auth_roles', 'auth');
         return self::DeleteByFilter($storage, $filter);
     }
 
